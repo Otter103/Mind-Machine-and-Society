@@ -1,0 +1,159 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny all unmatched paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidBookStyles(styles) {
+      return styles is map
+        && styles.keys().hasAll([
+          'bodyFont',
+          'baseFontSizePt',
+          'lineHeight',
+          'tableCellPaddingPx',
+          'headerTintPct',
+          'clozeMinWidthPx',
+          'clozeStrokePx'
+        ])
+        && styles.keys().hasOnly([
+          'bodyFont',
+          'baseFontSizePt',
+          'lineHeight',
+          'tableCellPaddingPx',
+          'headerTintPct',
+          'clozeMinWidthPx',
+          'clozeStrokePx'
+        ])
+        && styles.bodyFont is string && styles.bodyFont.size() >= 1 && styles.bodyFont.size() <= 120
+        && styles.baseFontSizePt is number && styles.baseFontSizePt >= 8.5 && styles.baseFontSizePt <= 11.5
+        && styles.lineHeight is number && styles.lineHeight >= 1.2 && styles.lineHeight <= 1.6
+        && styles.tableCellPaddingPx is number && styles.tableCellPaddingPx >= 4 && styles.tableCellPaddingPx <= 14
+        && styles.headerTintPct is number && styles.headerTintPct >= 0 && styles.headerTintPct <= 15
+        && styles.clozeMinWidthPx is number && styles.clozeMinWidthPx >= 30 && styles.clozeMinWidthPx <= 90
+        && styles.clozeStrokePx is number && styles.clozeStrokePx >= 1 && styles.clozeStrokePx <= 2;
+    }
+
+    function isValidBookProject(data, userId) {
+      return data is map
+        && data.keys().hasAll([
+          'ownerId',
+          'schemaVersion',
+          'title',
+          'subtitle',
+          'pageSize',
+          'insideMarginMm',
+          'outsideMarginMm',
+          'styles',
+          'units',
+          'backMatter',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'schemaVersion',
+          'title',
+          'subtitle',
+          'pageSize',
+          'insideMarginMm',
+          'outsideMarginMm',
+          'styles',
+          'units',
+          'backMatter',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.schemaVersion is number
+        && data.schemaVersion >= 1 && data.schemaVersion <= 100
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.subtitle is string && data.subtitle.size() <= 300
+        && data.pageSize is string && data.pageSize.size() <= 10 && data.pageSize in ['A4', 'B5']
+        && data.insideMarginMm is number && data.insideMarginMm >= 5 && data.insideMarginMm <= 45
+        && data.outsideMarginMm is number && data.outsideMarginMm >= 5 && data.outsideMarginMm <= 45
+        && isValidBookStyles(data.styles)
+        && data.units is list && data.units.size() <= 20 && (data.units.size() == 0 || data.units[0] is map)
+        && data.backMatter is list && data.backMatter.size() <= 10 && (data.backMatter.size() == 0 || data.backMatter[0] is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Textbook Projects Collection ---
+    match /users/{userId}/books/{bookId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(bookId);
+
+      allow list: if isOwner(userId)
+        && isValidId(userId)
+        && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidId(bookId)
+        && isValidBookProject(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidId(bookId)
+        && isValidBookProject(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Save full book authoring changes
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'schemaVersion',
+            'title',
+            'subtitle',
+            'pageSize',
+            'insideMarginMm',
+            'outsideMarginMm',
+            'styles',
+            'units',
+            'backMatter',
+            'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerifiedUser()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidId(bookId)
+        && existing().ownerId == request.auth.uid;
+    }
+  }
+}

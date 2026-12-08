@@ -1,0 +1,8 @@
+{
+  "name": "Mind, Machine & Society — Textbook Authoring Studio",
+  "description": "Single-source textbook authoring and black-and-white facing-page print layout studio for academic EFL engineering courses.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
