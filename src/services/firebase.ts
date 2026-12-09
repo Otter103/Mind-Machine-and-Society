@@ -140,6 +140,7 @@ export async function saveBookToFirestore(
     styles: sanitizedStyles,
     units: book.units.slice(0, 20),
     backMatter: book.backMatter.slice(0, 10),
+    blueprints: (book.blueprints ?? []).slice(0, 30),
     updatedAt: serverTimestamp(),
   };
 

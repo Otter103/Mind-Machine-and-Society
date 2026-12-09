@@ -31,6 +31,7 @@ interface NavigationTreeProps {
     toIndex: number,
   ) => void;
   onDeletePage: (containerType: 'unit' | 'back-matter', containerId: string, pageId: string) => void;
+  onApplyUnitBlueprint: (unitId: string) => void;
 }
 
 export const NavigationTree: React.FC<NavigationTreeProps> = ({
@@ -44,6 +45,7 @@ export const NavigationTree: React.FC<NavigationTreeProps> = ({
   onOpenAddPage,
   onReorderPage,
   onDeletePage,
+  onApplyUnitBlueprint,
 }) => {
   const [expandedNodes, setExpandedNodes] = useState<Record<string, boolean>>({
     'unit-1': true,
@@ -246,13 +248,22 @@ export const NavigationTree: React.FC<NavigationTreeProps> = ({
                 {isExpanded && (
                   <div className="pl-4 space-y-0.5 border-l border-slate-100 ml-3">
                     {unit.pages.length === 0 ? (
-                      <button
-                        type="button"
-                        onClick={() => onOpenAddPage('unit', unit.id)}
-                        className="w-full text-left px-2 py-1.5 text-[11px] text-slate-400 hover:text-blue-700 cursor-pointer"
-                      >
-                        + Add first page to Unit {unit.unitNumber}
-                      </button>
+                      <div className="space-y-1 py-0.5">
+                        <button
+                          type="button"
+                          onClick={() => onApplyUnitBlueprint(unit.id)}
+                          className="w-full text-left px-2 py-1.5 text-[11px] font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded transition-colors cursor-pointer"
+                        >
+                          + Copy Unit 1 Blueprint
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onOpenAddPage('unit', unit.id)}
+                          className="w-full text-left px-2 py-1 text-[11px] text-slate-400 hover:text-slate-700 cursor-pointer"
+                        >
+                          + Add blank block page
+                        </button>
+                      </div>
                     ) : (
                       unit.pages.map((page, idx) =>
                         renderPageItem(page, idx, unit.pages.length, 'unit', unit.id),

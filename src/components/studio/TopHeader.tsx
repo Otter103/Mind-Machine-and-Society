@@ -97,7 +97,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          Book Styles
+          Template Styles
         </button>
 
         <button

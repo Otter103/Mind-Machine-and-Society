@@ -50,7 +50,15 @@ service cloud.firestore {
           'tableCellPaddingPx',
           'headerTintPct',
           'clozeMinWidthPx',
-          'clozeStrokePx'
+          'clozeStrokePx',
+          'vocabGlossHeightMm',
+          'vocabGlossGuide',
+          'sectionHeadingPt',
+          'activityHeadingPt',
+          'activitySubheadingPt',
+          'activitySubsubheadingPt',
+          'instructionFontPt',
+          'writingRowHeightMm'
         ])
         && styles.bodyFont is string && styles.bodyFont.size() >= 1 && styles.bodyFont.size() <= 120
         && styles.baseFontSizePt is number && styles.baseFontSizePt >= 8.5 && styles.baseFontSizePt <= 11.5
@@ -58,7 +66,15 @@ service cloud.firestore {
         && styles.tableCellPaddingPx is number && styles.tableCellPaddingPx >= 4 && styles.tableCellPaddingPx <= 14
         && styles.headerTintPct is number && styles.headerTintPct >= 0 && styles.headerTintPct <= 15
         && styles.clozeMinWidthPx is number && styles.clozeMinWidthPx >= 30 && styles.clozeMinWidthPx <= 90
-        && styles.clozeStrokePx is number && styles.clozeStrokePx >= 1 && styles.clozeStrokePx <= 2;
+        && styles.clozeStrokePx is number && styles.clozeStrokePx >= 1 && styles.clozeStrokePx <= 2
+        && (!('vocabGlossHeightMm' in styles) || (styles.vocabGlossHeightMm is number && styles.vocabGlossHeightMm >= 0 && styles.vocabGlossHeightMm <= 10))
+        && (!('vocabGlossGuide' in styles) || (styles.vocabGlossGuide is string && styles.vocabGlossGuide in ['none', 'dotted']))
+        && (!('sectionHeadingPt' in styles) || (styles.sectionHeadingPt is number && styles.sectionHeadingPt >= 10 && styles.sectionHeadingPt <= 16))
+        && (!('activityHeadingPt' in styles) || (styles.activityHeadingPt is number && styles.activityHeadingPt >= 9 && styles.activityHeadingPt <= 15))
+        && (!('activitySubheadingPt' in styles) || (styles.activitySubheadingPt is number && styles.activitySubheadingPt >= 8.5 && styles.activitySubheadingPt <= 13))
+        && (!('activitySubsubheadingPt' in styles) || (styles.activitySubsubheadingPt is number && styles.activitySubsubheadingPt >= 8 && styles.activitySubsubheadingPt <= 12))
+        && (!('instructionFontPt' in styles) || (styles.instructionFontPt is number && styles.instructionFontPt >= 8 && styles.instructionFontPt <= 11.5))
+        && (!('writingRowHeightMm' in styles) || (styles.writingRowHeightMm is number && styles.writingRowHeightMm >= 6 && styles.writingRowHeightMm <= 18));
     }
 
     function isValidBookProject(data, userId) {
@@ -88,6 +104,7 @@ service cloud.firestore {
           'styles',
           'units',
           'backMatter',
+          'blueprints',
           'createdAt',
           'updatedAt'
         ])
@@ -105,6 +122,7 @@ service cloud.firestore {
         && isValidBookStyles(data.styles)
         && data.units is list && data.units.size() <= 20 && (data.units.size() == 0 || data.units[0] is map)
         && data.backMatter is list && data.backMatter.size() <= 10 && (data.backMatter.size() == 0 || data.backMatter[0] is map)
+        && (!('blueprints' in data) || (data.blueprints is list && data.blueprints.size() <= 30 && (data.blueprints.size() == 0 || data.blueprints[0] is map)))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -145,6 +163,7 @@ service cloud.firestore {
             'styles',
             'units',
             'backMatter',
+            'blueprints',
             'updatedAt'
           ])
         );

@@ -53,6 +53,10 @@
           "type": "array",
           "description": "Ordered list of back-matter sections such as Student B, Listening Scripts, and Review Quizzes."
         },
+        "blueprints": {
+          "type": "array",
+          "description": "Reusable saved page block blueprints (max 30)."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",

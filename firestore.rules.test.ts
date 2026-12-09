@@ -50,8 +50,17 @@ test('Rule 7: Enforces secure list queries bound to resource.data.ownerId', () =
   assert.match(rules, /allow list:[\s\S]*?resource\.data\.ownerId\s*==\s*request\.auth\.uid/);
 });
 
-test('Rule 8: Enforces total array guarding and map validation for units, backMatter, and styles', () => {
+test('Rule 8: Enforces total array guarding and map validation for units, backMatter, blueprints, and styles', () => {
   assert.match(rules, /data\.units is list && data\.units\.size\(\) <= 20/);
   assert.match(rules, /data\.backMatter is list && data\.backMatter\.size\(\) <= 10/);
+  assert.match(rules, /data\.blueprints is list && data\.blueprints\.size\(\) <= 30/);
   assert.match(rules, /isValidBookStyles\(data\.styles\)/);
+  assert.match(rules, /'vocabGlossHeightMm'/);
+  assert.match(rules, /'vocabGlossGuide'/);
+  assert.match(rules, /'sectionHeadingPt'/);
+  assert.match(rules, /'activityHeadingPt'/);
+  assert.match(rules, /'activitySubheadingPt'/);
+  assert.match(rules, /'activitySubsubheadingPt'/);
+  assert.match(rules, /'instructionFontPt'/);
+  assert.match(rules, /'writingRowHeightMm'/);
 });

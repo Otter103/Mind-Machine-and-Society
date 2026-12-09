@@ -7,6 +7,7 @@ import type {
   TechnicalGraphicId,
 } from '../../types/book';
 import { DESCRIBE_IT_MODE_LIST, DESCRIBE_IT_PRESETS } from '../../utils/describeItPresets';
+import { ImageUploadSlot } from './ImageUploadSlot';
 
 interface DescribeItEditorProps {
   content: DescribeItContent;
@@ -29,7 +30,10 @@ export const DescribeItEditor: React.FC<DescribeItEditorProps> = ({ content, onC
     onChange({
       ...content,
       mode: nextMode,
+      targetGrammarHeading: preset.targetGrammarHeading,
+      grammarRows: [...preset.grammarRows],
       instruction: preset.defaultInstruction,
+      guidedPracticeInstruction: preset.defaultInstruction,
       stages: [...preset.stages] as DescribeItContent['stages'],
       modelDialogue: [...preset.modelDialogue],
       modelItem: {
@@ -244,6 +248,12 @@ export const DescribeItEditor: React.FC<DescribeItEditorProps> = ({ content, onC
               ))}
             </select>
           </div>
+          <ImageUploadSlot
+            compact
+            label="Replace Model Item Image"
+            assetId={content.modelItem.customImageId}
+            onChangeAssetId={(nextId) => updateModelItem({ customImageId: nextId })}
+          />
           <input
             type="text"
             aria-label="Model item caption"
@@ -289,6 +299,12 @@ export const DescribeItEditor: React.FC<DescribeItEditorProps> = ({ content, onC
                 ))}
               </select>
             </div>
+            <ImageUploadSlot
+              compact
+              label={`Replace ${item.roleLabel} Image`}
+              assetId={item.customImageId}
+              onChangeAssetId={(nextId) => updatePracticeItem(idx, { customImageId: nextId })}
+            />
             <input
               type="text"
               aria-label={`${item.roleLabel} caption`}

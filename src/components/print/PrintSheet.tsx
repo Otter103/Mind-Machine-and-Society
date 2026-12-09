@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { EditionMode, ImposedPage, PageSize } from '../../types/book';
+import type { EditionMode, ImposedPage, PageSize, VocabItem } from '../../types/book';
 import { PageTemplateRenderer } from './PageTemplateRenderer';
 
 interface PrintSheetProps {
@@ -7,10 +7,14 @@ interface PrintSheetProps {
   pageSize: PageSize;
   edition: EditionMode;
   isActive: boolean;
+  activeBlockId?: string | null;
   onSelectPage?: (pageId: string) => void;
+  onSelectBlock?: (pageId: string, blockId: string) => void;
   onOverflowChange?: (pageId: string, overflowMm: number) => void;
   measureOverflow?: boolean;
   styleVersionKey?: string;
+  vocabGlossHeightMm?: number;
+  unitVocabBank?: VocabItem[];
 }
 
 /**
@@ -23,10 +27,14 @@ export const PrintSheet: React.FC<PrintSheetProps> = ({
   pageSize,
   edition,
   isActive,
+  activeBlockId,
   onSelectPage,
+  onSelectBlock,
   onOverflowChange,
   measureOverflow = true,
   styleVersionKey,
+  vocabGlossHeightMm,
+  unitVocabBank,
 }) => {
   const sheetRef = useRef<HTMLElement | null>(null);
   const bodyRef = useRef<HTMLDivElement | null>(null);
@@ -122,7 +130,14 @@ export const PrintSheet: React.FC<PrintSheetProps> = ({
       </div>
 
       <div ref={bodyRef} className="tb-page-body">
-        <PageTemplateRenderer page={page} edition={edition} />
+        <PageTemplateRenderer
+          page={page}
+          edition={edition}
+          activeBlockId={isActive ? activeBlockId : null}
+          onSelectBlock={onSelectBlock}
+          vocabGlossHeightMm={vocabGlossHeightMm}
+          unitVocabBank={unitVocabBank}
+        />
       </div>
 
       <footer className={`tb-page-footer ${footerSideClass}`}>

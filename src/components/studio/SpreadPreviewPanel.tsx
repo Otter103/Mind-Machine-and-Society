@@ -1,18 +1,22 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, ZoomIn } from 'lucide-react';
-import type { EditionMode, PageSize, SpreadPair } from '../../types/book';
+import type { EditionMode, PageSize, SpreadPair, VocabItem } from '../../types/book';
 import { PrintSheet } from '../print/PrintSheet';
 
 interface SpreadPreviewPanelProps {
   spreads: SpreadPair[];
   activeSpreadIndex: number;
   selectedPageId: string | null;
+  activeBlockId: string | null;
   pageSize: PageSize;
   edition: EditionMode;
   styleVersionKey: string;
+  vocabGlossHeightMm: number;
+  unitVocabById: Record<string, VocabItem[]>;
   onChangeSpreadIndex: (index: number) => void;
   onChangePageSize: (size: PageSize) => void;
   onSelectPage: (pageId: string) => void;
+  onSelectBlock: (pageId: string, blockId: string) => void;
   onOverflowChange: (pageId: string, overflowMm: number) => void;
 }
 
@@ -22,12 +26,16 @@ export const SpreadPreviewPanel: React.FC<SpreadPreviewPanelProps> = ({
   spreads,
   activeSpreadIndex,
   selectedPageId,
+  activeBlockId,
   pageSize,
   edition,
   styleVersionKey,
+  vocabGlossHeightMm,
+  unitVocabById,
   onChangeSpreadIndex,
   onChangePageSize,
   onSelectPage,
+  onSelectBlock,
   onOverflowChange,
 }) => {
   const viewportRef = useRef<HTMLDivElement | null>(null);
@@ -212,9 +220,17 @@ export const SpreadPreviewPanel: React.FC<SpreadPreviewPanelProps> = ({
                         pageSize={pageSize}
                         edition={edition}
                         isActive={spread.left.page?.id === selectedPageId}
+                        activeBlockId={activeBlockId}
                         onSelectPage={onSelectPage}
+                        onSelectBlock={onSelectBlock}
                         onOverflowChange={onOverflowChange}
                         styleVersionKey={styleVersionKey}
+                        vocabGlossHeightMm={vocabGlossHeightMm}
+                        unitVocabBank={
+                          spread.left.location?.containerType === 'unit'
+                            ? unitVocabById[spread.left.location.containerId]
+                            : undefined
+                        }
                       />
                     ) : (
                       <div className={`tb-spread-slot-empty ${emptySlotClass}`}>
@@ -228,9 +244,17 @@ export const SpreadPreviewPanel: React.FC<SpreadPreviewPanelProps> = ({
                         pageSize={pageSize}
                         edition={edition}
                         isActive={spread.right.page?.id === selectedPageId}
+                        activeBlockId={activeBlockId}
                         onSelectPage={onSelectPage}
+                        onSelectBlock={onSelectBlock}
                         onOverflowChange={onOverflowChange}
                         styleVersionKey={styleVersionKey}
+                        vocabGlossHeightMm={vocabGlossHeightMm}
+                        unitVocabBank={
+                          spread.right.location?.containerType === 'unit'
+                            ? unitVocabById[spread.right.location.containerId]
+                            : undefined
+                        }
                       />
                     ) : (
                       <div className={`tb-spread-slot-empty ${emptySlotClass}`}>

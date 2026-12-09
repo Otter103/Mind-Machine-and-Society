@@ -41,17 +41,17 @@ export const BookStylesDrawer: React.FC<BookStylesDrawerProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/25" role="dialog" aria-modal="true" aria-label="Book Styles">
-      <div className="w-full max-w-[380px] bg-white h-full border-l border-slate-200 shadow-2xl flex flex-col">
+    <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/25" role="dialog" aria-modal="true" aria-label="Template & Book Styles">
+      <div className="w-full max-w-[400px] bg-white h-full border-l border-slate-200 shadow-2xl flex flex-col">
         <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
           <div>
-            <h2 className="text-sm font-bold text-slate-900">Book Styles</h2>
-            <p className="text-xs text-slate-500">Global CSS custom properties cascading to all pages</p>
+            <h2 className="text-sm font-bold text-slate-900">Template &amp; Book Styles</h2>
+            <p className="text-xs text-slate-500">Master template tweaks applying across Units 1–6</p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close Book Styles"
+            aria-label="Close Template Styles"
             className="p-1.5 text-slate-500 hover:text-slate-900 rounded-md hover:bg-slate-100 cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -59,6 +59,231 @@ export const BookStylesDrawer: React.FC<BookStylesDrawerProps> = ({
         </div>
 
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-6">
+          {/* Master Template Controls (All Units) */}
+          <section className="space-y-4 bg-slate-50/90 border border-slate-200 rounded-lg p-3.5">
+            <div>
+              <h3 className="text-xs font-bold text-slate-900">
+                Master Template Controls (All Units)
+              </h3>
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                One tweak here updates every matching page across Units 1–6 automatically.
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-xs">
+                <label htmlFor="slider-vocab-gloss-height" className="font-medium text-slate-800">
+                  Vocab Table Japanese Note Space
+                </label>
+                <span className="font-mono-tabular text-slate-900 font-semibold">
+                  {styles.vocabGlossHeightMm === 0
+                    ? 'Off (0 mm)'
+                    : `${styles.vocabGlossHeightMm.toFixed(1)} mm`}
+                </span>
+              </div>
+              <input
+                id="slider-vocab-gloss-height"
+                type="range"
+                min={0}
+                max={10}
+                step={0.5}
+                value={styles.vocabGlossHeightMm}
+                onChange={(e) => update('vocabGlossHeightMm', parseFloat(e.target.value))}
+                className="w-full accent-blue-700"
+              />
+              <div className="flex justify-between text-[11px] font-mono-tabular text-slate-400">
+                <span>0 mm (none)</span>
+                <span>4 mm (compact)</span>
+                <span>10 mm (spacious)</span>
+              </div>
+              <p className="text-[11px] text-slate-500">
+                Adds writing space directly under every English word in the Unit Opener vocabulary grid.
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <span className="block text-xs font-medium text-slate-800">
+                Vocab Note Divider Style
+              </span>
+              <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Vocab Note Divider Style">
+                <button
+                  type="button"
+                  onClick={() => update('vocabGlossGuide', 'dotted')}
+                  aria-pressed={styles.vocabGlossGuide === 'dotted'}
+                  className={`py-1.5 px-2.5 text-xs font-semibold rounded-md border cursor-pointer ${
+                    styles.vocabGlossGuide === 'dotted'
+                      ? 'bg-slate-900 text-white border-slate-900'
+                      : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                  }`}
+                >
+                  Dotted Guide Line
+                </button>
+                <button
+                  type="button"
+                  onClick={() => update('vocabGlossGuide', 'none')}
+                  aria-pressed={styles.vocabGlossGuide === 'none'}
+                  className={`py-1.5 px-2.5 text-xs font-semibold rounded-md border cursor-pointer ${
+                    styles.vocabGlossGuide === 'none'
+                      ? 'bg-slate-900 text-white border-slate-900'
+                      : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                  }`}
+                >
+                  Open Blank Space
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-xs">
+                <label htmlFor="slider-section-heading" className="font-medium text-slate-800">
+                  Section ■ Heading Size
+                </label>
+                <span className="font-mono-tabular text-slate-900 font-semibold">
+                  {styles.sectionHeadingPt.toFixed(1)} pt
+                </span>
+              </div>
+              <input
+                id="slider-section-heading"
+                type="range"
+                min={10}
+                max={16}
+                step={0.5}
+                value={styles.sectionHeadingPt}
+                onChange={(e) => update('sectionHeadingPt', parseFloat(e.target.value))}
+                className="w-full accent-blue-700"
+              />
+              <div className="flex justify-between text-[11px] font-mono-tabular text-slate-400">
+                <span>10 pt</span>
+                <span>16 pt</span>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-xs">
+                <label htmlFor="slider-activity-heading" className="font-medium text-slate-800">
+                  Activity Heading (Reading / Lecture)
+                </label>
+                <span className="font-mono-tabular text-slate-900 font-semibold">
+                  {styles.activityHeadingPt.toFixed(1)} pt
+                </span>
+              </div>
+              <input
+                id="slider-activity-heading"
+                type="range"
+                min={9}
+                max={15}
+                step={0.5}
+                value={styles.activityHeadingPt}
+                onChange={(e) => update('activityHeadingPt', parseFloat(e.target.value))}
+                className="w-full accent-blue-700"
+              />
+              <div className="flex justify-between text-[11px] font-mono-tabular text-slate-400">
+                <span>9 pt</span>
+                <span>15 pt</span>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-xs">
+                <label htmlFor="slider-activity-subheading" className="font-medium text-slate-800">
+                  Activity Sub-Heading
+                </label>
+                <span className="font-mono-tabular text-slate-900 font-semibold">
+                  {styles.activitySubheadingPt.toFixed(1)} pt
+                </span>
+              </div>
+              <input
+                id="slider-activity-subheading"
+                type="range"
+                min={8.5}
+                max={13}
+                step={0.5}
+                value={styles.activitySubheadingPt}
+                onChange={(e) => update('activitySubheadingPt', parseFloat(e.target.value))}
+                className="w-full accent-blue-700"
+              />
+              <div className="flex justify-between text-[11px] font-mono-tabular text-slate-400">
+                <span>8.5 pt</span>
+                <span>13 pt</span>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-xs">
+                <label htmlFor="slider-activity-subsubheading" className="font-medium text-slate-800">
+                  Activity Sub-Sub-Heading
+                </label>
+                <span className="font-mono-tabular text-slate-900 font-semibold">
+                  {styles.activitySubsubheadingPt.toFixed(1)} pt
+                </span>
+              </div>
+              <input
+                id="slider-activity-subsubheading"
+                type="range"
+                min={8}
+                max={12}
+                step={0.5}
+                value={styles.activitySubsubheadingPt}
+                onChange={(e) => update('activitySubsubheadingPt', parseFloat(e.target.value))}
+                className="w-full accent-blue-700"
+              />
+              <div className="flex justify-between text-[11px] font-mono-tabular text-slate-400">
+                <span>8 pt</span>
+                <span>12 pt</span>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-xs">
+                <label htmlFor="slider-instructions-size" className="font-medium text-slate-800">
+                  Instructions Size
+                </label>
+                <span className="font-mono-tabular text-slate-900 font-semibold">
+                  {styles.instructionFontPt.toFixed(1)} pt
+                </span>
+              </div>
+              <input
+                id="slider-instructions-size"
+                type="range"
+                min={8}
+                max={11.5}
+                step={0.5}
+                value={styles.instructionFontPt}
+                onChange={(e) => update('instructionFontPt', parseFloat(e.target.value))}
+                className="w-full accent-blue-700"
+              />
+              <div className="flex justify-between text-[11px] font-mono-tabular text-slate-400">
+                <span>8 pt</span>
+                <span>11.5 pt</span>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-xs">
+                <label htmlFor="slider-writing-row-height" className="font-medium text-slate-800">
+                  Handwriting Table Row Height
+                </label>
+                <span className="font-mono-tabular text-slate-900 font-semibold">
+                  {styles.writingRowHeightMm.toFixed(1)} mm
+                </span>
+              </div>
+              <input
+                id="slider-writing-row-height"
+                type="range"
+                min={6}
+                max={18}
+                step={0.5}
+                value={styles.writingRowHeightMm}
+                onChange={(e) => update('writingRowHeightMm', parseFloat(e.target.value))}
+                className="w-full accent-blue-700"
+              />
+              <div className="flex justify-between text-[11px] font-mono-tabular text-slate-400">
+                <span>6 mm (tight)</span>
+                <span>18 mm (tall)</span>
+              </div>
+            </div>
+          </section>
+
           {/* Typography */}
           <section className="space-y-4">
             <h3 className="text-xs font-bold text-slate-900 border-b border-slate-100 pb-1.5">

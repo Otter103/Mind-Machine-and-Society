@@ -1,18 +1,28 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import { Columns2, Eye, PanelLeft, PencilLine } from 'lucide-react';
-import { createPageTemplate, createSampleBook } from './data/sampleBook';
+import { createPageTemplate, createSampleBook, createUnitBlueprintPages } from './data/sampleBook';
 import type {
   Book,
   BookPage,
   BookStyles,
   EditionMode,
+  PageBlueprint,
   PageSize,
-  PageTemplateType,
   Unit,
   UnitSubSection,
+  VocabItem,
 } from './types/book';
-import { headerTintPercentToHex, validateBookJson } from './utils/bookValidation';
+import {
+  DEFAULT_PAGE_POLISH,
+  headerTintPercentToHex,
+  validateBookJson,
+} from './utils/bookValidation';
+import {
+  cloneBlocksWithFreshIds,
+  cloneUnitPagesForTargetUnit,
+  ensurePageHasBlocks,
+} from './utils/blockMigration';
 import { buildFacingSpreads, findSpreadIndexForPage } from './utils/spreads';
 import {
   loadBookFromFirestore,
@@ -21,16 +31,17 @@ import {
   signOutUser,
   subscribeAuthState,
 } from './services/firebase';
+import { MediaStoreProvider, useMediaStore } from './services/mediaStore';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { TopHeader } from './components/studio/TopHeader';
 import { NavigationTree } from './components/studio/NavigationTree';
 import { BookStylesDrawer } from './components/studio/BookStylesDrawer';
 import { SpreadPreviewPanel } from './components/studio/SpreadPreviewPanel';
-import { AddPageModal } from './components/studio/AddPageModal';
+import { AddPageModal, type PageStartSource } from './components/studio/AddPageModal';
 import { CenterEditorPanel } from './components/editor/CenterEditorPanel';
 import { PrintSheet } from './components/print/PrintSheet';
 
-const LOCAL_STORAGE_KEY = 'mms-textbook-studio-book-v1';
+const LOCAL_STORAGE_KEY = 'mms-textbook-studio-book-v2';
 
 function loadInitialBook(): Book {
   try {
@@ -48,7 +59,18 @@ function loadInitialBook(): Book {
   return createSampleBook();
 }
 
+function extractReferencedAssetIds(book: Book): Set<string> {
+  const ids = new Set<string>();
+  const json = JSON.stringify(book);
+  const matches = json.match(/img-[a-z0-9-]+/gi);
+  if (matches) {
+    for (const id of matches) ids.add(id);
+  }
+  return ids;
+}
+
 function StudioWorkspace() {
+  const { assets: mediaAssets, importMediaMap } = useMediaStore();
   const [book, setBook] = useState<Book>(() => loadInitialBook());
   const [edition, setEdition] = useState<EditionMode>('student');
   const [selectedPageId, setSelectedPageId] = useState<string | null>(() => {
@@ -56,6 +78,7 @@ function StudioWorkspace() {
     return initial.units[0]?.pages[0]?.id ?? initial.backMatter[1]?.pages[0]?.id ?? null;
   });
   const [selectedUnitMetaId, setSelectedUnitMetaId] = useState<string | null>(null);
+  const [activeBlockId, setActiveBlockId] = useState<string | null>(null);
   const [activeSpreadIndex, setActiveSpreadIndex] = useState<number>(0);
   const [stylesDrawerOpen, setStylesDrawerOpen] = useState(false);
   const [addModalState, setAddModalState] = useState<{
@@ -126,6 +149,20 @@ function StudioWorkspace() {
     root.style.setProperty('--cloze-stroke-width', `${book.styles.clozeStrokePx}px`);
     root.style.setProperty('--page-inside-margin', `${book.insideMarginMm}mm`);
     root.style.setProperty('--page-outside-margin', `${book.outsideMarginMm}mm`);
+    root.style.setProperty('--vocab-gloss-height', `${book.styles.vocabGlossHeightMm}mm`);
+    root.style.setProperty(
+      '--vocab-gloss-border',
+      book.styles.vocabGlossGuide === 'dotted' ? '0.5pt dotted #888888' : 'none',
+    );
+    root.style.setProperty('--section-heading-size', `${book.styles.sectionHeadingPt}pt`);
+    root.style.setProperty('--activity-heading-size', `${book.styles.activityHeadingPt}pt`);
+    root.style.setProperty('--activity-subheading-size', `${book.styles.activitySubheadingPt}pt`);
+    root.style.setProperty(
+      '--activity-subsubheading-size',
+      `${book.styles.activitySubsubheadingPt}pt`,
+    );
+    root.style.setProperty('--instruction-font-size', `${book.styles.instructionFontPt}pt`);
+    root.style.setProperty('--writing-row-height', `${book.styles.writingRowHeightMm}mm`);
   }, [book.styles, book.insideMarginMm, book.outsideMarginMm]);
 
   // 2. Persist immediately to localStorage (Data Safety First)
@@ -200,8 +237,8 @@ function StudioWorkspace() {
     };
   }, [book, user]);
 
-  // Impose facing-page spreads
-  const { imposedPages, spreads } = useMemo(() => buildFacingSpreads(book, 2), [book]);
+  // Impose facing-page spreads starting at p.11 (Recto opener matching Affinity Unit 1 pp. 11–25)
+  const { imposedPages, spreads } = useMemo(() => buildFacingSpreads(book, 11), [book]);
 
   // Generate dynamic per-page polish CSS rules without ANY inline style="" attributes
   const pagePolishCss = useMemo(() => {
@@ -254,14 +291,36 @@ function StudioWorkspace() {
     return book.units[0]?.audioMetadata;
   }, [activeImposed, book.units]);
 
+  const unitVocabById = useMemo(() => {
+    const map: Record<string, VocabItem[]> = {};
+    for (const u of book.units) {
+      map[u.id] = u.vocabBank;
+    }
+    return map;
+  }, [book.units]);
+
   const handleSelectPage = useCallback(
     (pageId: string) => {
       setSelectedUnitMetaId(null);
       setSelectedPageId(pageId);
+      setActiveBlockId(null);
       const idx = findSpreadIndexForPage(spreads, pageId);
       setActiveSpreadIndex(idx);
     },
     [spreads],
+  );
+
+  const handleSelectBlock = useCallback(
+    (pageId: string, blockId: string) => {
+      setSelectedUnitMetaId(null);
+      if (selectedPageId !== pageId) {
+        setSelectedPageId(pageId);
+        const idx = findSpreadIndexForPage(spreads, pageId);
+        setActiveSpreadIndex(idx);
+      }
+      setActiveBlockId(blockId);
+    },
+    [selectedPageId, spreads],
   );
 
   const handleOverflowChange = useCallback((pageId: string, mm: number) => {
@@ -292,12 +351,45 @@ function StudioWorkspace() {
     }));
   }, []);
 
+  const handleApplyUnitBlueprint = useCallback(
+    (unitId: string) => {
+      const target = book.units.find((u) => u.id === unitId);
+      if (!target) return;
+
+      const unit1 = book.units[0];
+      const scaffoldPages =
+        unit1 && unit1.id !== target.id && unit1.pages.length > 0
+          ? cloneUnitPagesForTargetUnit(
+              unit1.pages,
+              unit1.unitNumber,
+              target.unitNumber,
+              target.title,
+            )
+          : createUnitBlueprintPages(target.unitNumber, target.title).map(ensurePageHasBlocks);
+
+      setBook((prev) => ({
+        ...prev,
+        units: prev.units.map((u) =>
+          u.id === unitId ? { ...u, pages: scaffoldPages } : u,
+        ),
+      }));
+      setSelectedUnitMetaId(null);
+      setSelectedPageId(scaffoldPages[0]?.id ?? null);
+      setActiveBlockId(null);
+      showNotice(
+        'info',
+        `Copied ${scaffoldPages.length}-page block blueprint into Unit ${target.unitNumber}: ${target.title}.`,
+      );
+    },
+    [book.units, showNotice],
+  );
+
   const handleAddPage = useCallback(
     (params: {
       containerType: 'unit' | 'back-matter';
       containerId: string;
       subSection: UnitSubSection;
-      templateType: PageTemplateType;
+      source: PageStartSource;
       title: string;
     }) => {
       let label = 'Back Matter';
@@ -309,12 +401,37 @@ function StudioWorkspace() {
         label = bm ? `Back Matter · ${bm.title}` : 'Back Matter';
       }
 
-      const newPage = createPageTemplate(
-        params.templateType,
-        label,
-        params.title,
-        params.subSection,
-      );
+      const uniqueId = `page-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const source = params.source;
+      let newPage: BookPage;
+
+      if (source.kind === 'blank') {
+        newPage = {
+          id: uniqueId,
+          title: params.title,
+          templateType: 'block-page',
+          subSection: params.subSection,
+          runningHeader: label,
+          polish: { ...DEFAULT_PAGE_POLISH },
+          blocks: [],
+        };
+      } else if (source.kind === 'blueprint') {
+        const bpId = source.blueprintId;
+        const bp = (book.blueprints ?? []).find((b) => b.id === bpId);
+        newPage = {
+          id: uniqueId,
+          title: params.title,
+          templateType: 'block-page',
+          subSection: params.subSection,
+          runningHeader: label,
+          polish: { ...DEFAULT_PAGE_POLISH },
+          blocks: bp ? cloneBlocksWithFreshIds(bp.blocks) : [],
+        };
+      } else {
+        newPage = ensurePageHasBlocks(
+          createPageTemplate(source.templateType, label, params.title, params.subSection),
+        );
+      }
 
       setBook((prev) => {
         if (params.containerType === 'unit') {
@@ -335,9 +452,40 @@ function StudioWorkspace() {
 
       setSelectedUnitMetaId(null);
       setSelectedPageId(newPage.id);
+      setActiveBlockId(null);
       showNotice('info', `Added "${newPage.title}" to book structure.`);
     },
-    [book.units, book.backMatter, showNotice],
+    [book.units, book.backMatter, book.blueprints, showNotice],
+  );
+
+  const handleSaveBlueprint = useCallback(
+    (name: string, description: string, page: BookPage) => {
+      const normalized = ensurePageHasBlocks(page);
+      const nextBlueprint: PageBlueprint = {
+        id: `bp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        name: name.trim().slice(0, 80),
+        description: description.trim().slice(0, 160),
+        subSection: page.subSection,
+        blocks: cloneBlocksWithFreshIds(normalized.blocks ?? []),
+      };
+      setBook((prev) => ({
+        ...prev,
+        blueprints: [...(prev.blueprints ?? []), nextBlueprint].slice(-30),
+      }));
+      showNotice('info', `Saved "${nextBlueprint.name}" as a reusable page blueprint.`);
+    },
+    [showNotice],
+  );
+
+  const handleDeleteBlueprint = useCallback(
+    (blueprintId: string) => {
+      setBook((prev) => ({
+        ...prev,
+        blueprints: (prev.blueprints ?? []).filter((bp) => bp.id !== blueprintId),
+      }));
+      showNotice('info', 'Removed saved page blueprint.');
+    },
+    [showNotice],
   );
 
   // Keep active spread synced when adding a new page
@@ -413,7 +561,16 @@ function StudioWorkspace() {
   );
 
   const handleExportJson = useCallback(() => {
-    const blob = new Blob([JSON.stringify(book, null, 2)], { type: 'application/json' });
+    const referencedIds = extractReferencedAssetIds(book);
+    const embeddedMedia: Record<string, string> = {};
+    for (const id of referencedIds) {
+      if (mediaAssets[id]?.dataUrl) {
+        embeddedMedia[id] = mediaAssets[id].dataUrl;
+      }
+    }
+    const payload =
+      Object.keys(embeddedMedia).length > 0 ? { ...book, embeddedMedia } : book;
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -423,19 +580,43 @@ function StudioWorkspace() {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-    showNotice('info', 'Exported complete JSON textbook backup.');
-  }, [book, showNotice]);
+    const mediaCount = Object.keys(embeddedMedia).length;
+    showNotice(
+      'info',
+      mediaCount > 0
+        ? `Exported complete JSON backup with ${mediaCount} stored image${mediaCount === 1 ? '' : 's'}.`
+        : 'Exported complete JSON textbook backup.',
+    );
+  }, [book, mediaAssets, showNotice]);
 
   const handleImportJsonFile = useCallback(
     (file: File) => {
       const reader = new FileReader();
-      reader.onload = () => {
+      reader.onload = async () => {
         try {
           const parsed = JSON.parse(String(reader.result || ''));
           const validated = validateBookJson(parsed);
           if (!validated.ok || !validated.book) {
             showNotice('error', validated.error || 'Invalid textbook JSON file.');
             return;
+          }
+          if (parsed && typeof parsed === 'object' && parsed.embeddedMedia && typeof parsed.embeddedMedia === 'object') {
+            const rawMedia = parsed.embeddedMedia as Record<string, unknown>;
+            const normalizedMedia: Record<string, string> = {};
+            for (const [id, entry] of Object.entries(rawMedia)) {
+              if (typeof entry === 'string') {
+                normalizedMedia[id] = entry;
+              } else if (
+                entry &&
+                typeof entry === 'object' &&
+                typeof (entry as { dataUrl?: unknown }).dataUrl === 'string'
+              ) {
+                normalizedMedia[id] = (entry as { dataUrl: string }).dataUrl;
+              }
+            }
+            if (Object.keys(normalizedMedia).length > 0) {
+              await importMediaMap(normalizedMedia);
+            }
           }
           setBook(validated.book);
           const firstPage =
@@ -451,7 +632,7 @@ function StudioWorkspace() {
       };
       reader.readAsText(file);
     },
-    [showNotice],
+    [importMediaMap, showNotice],
   );
 
   const handleSignIn = useCallback(async () => {
@@ -613,6 +794,7 @@ function StudioWorkspace() {
               }
               onReorderPage={handleReorderPage}
               onDeletePage={handleDeletePage}
+              onApplyUnitBlueprint={handleApplyUnitBlueprint}
             />
           )}
 
@@ -640,6 +822,10 @@ function StudioWorkspace() {
                   }}
                   onReorderPage={handleReorderPage}
                   onDeletePage={handleDeletePage}
+                  onApplyUnitBlueprint={(unitId) => {
+                    handleApplyUnitBlueprint(unitId);
+                    setShowTree(false);
+                  }}
                 />
               </div>
               <button
@@ -655,12 +841,15 @@ function StudioWorkspace() {
             <CenterEditorPanel
               activePage={activePage}
               activePageNumber={activeImposed?.pageNumber ?? null}
+              activeBlockId={activeBlockId}
               activeUnitForMeta={activeUnitForMeta}
               unitAudioMetadata={unitAudioMetadata}
               overflowMm={activePage ? overflowMap[activePage.id] ?? 0 : 0}
               fullWidth={!showPreview}
+              onSelectBlock={setActiveBlockId}
               onUpdatePage={handleUpdatePage}
               onUpdateUnit={handleUpdateUnit}
+              onSaveBlueprint={handleSaveBlueprint}
             />
           )}
 
@@ -669,12 +858,16 @@ function StudioWorkspace() {
               spreads={spreads}
               activeSpreadIndex={activeSpreadIndex}
               selectedPageId={selectedPageId}
+              activeBlockId={activeBlockId}
               pageSize={book.pageSize}
               edition={edition}
               styleVersionKey={styleVersionKey}
+              vocabGlossHeightMm={book.styles.vocabGlossHeightMm}
+              unitVocabById={unitVocabById}
               onChangeSpreadIndex={setActiveSpreadIndex}
               onChangePageSize={(pageSize) => setBook((prev) => ({ ...prev, pageSize }))}
               onSelectPage={handleSelectPage}
+              onSelectBlock={handleSelectBlock}
               onOverflowChange={handleOverflowChange}
             />
           )}
@@ -698,6 +891,7 @@ function StudioWorkspace() {
           defaultContainerType={addModalState.defaultContainerType}
           defaultContainerId={addModalState.defaultContainerId}
           onClose={() => setAddModalState({ open: false })}
+          onDeleteBlueprint={handleDeleteBlueprint}
           onConfirm={handleAddPage}
         />
       </div>
@@ -712,6 +906,12 @@ function StudioWorkspace() {
             edition={edition}
             isActive={false}
             measureOverflow={false}
+            vocabGlossHeightMm={book.styles.vocabGlossHeightMm}
+            unitVocabBank={
+              imp.location?.containerType === 'unit'
+                ? unitVocabById[imp.location.containerId]
+                : undefined
+            }
           />
         ))}
       </div>
@@ -722,7 +922,9 @@ function StudioWorkspace() {
 export default function App() {
   return (
     <ErrorBoundary>
-      <StudioWorkspace />
+      <MediaStoreProvider>
+        <StudioWorkspace />
+      </MediaStoreProvider>
     </ErrorBoundary>
   );
 }

@@ -21,6 +21,16 @@
   --page-bottom-margin: 11mm;
   --section-gap-mm: 3mm;
 
+  /* Global Master Template Controls (cascading to all Units 1-6) */
+  --vocab-gloss-height: 4mm;
+  --vocab-gloss-border: 0.5pt dotted #888888;
+  --section-heading-size: 12pt;
+  --activity-heading-size: 10.5pt;
+  --activity-subheading-size: 9.5pt;
+  --activity-subsubheading-size: 9pt;
+  --instruction-font-size: 9pt;
+  --writing-row-height: 10mm;
+
   /* Preview zoom scale controlled via root custom property */
   --preview-scale: 0.44;
 }
@@ -731,6 +741,997 @@
 }
 
 /* ==========================================================================
+   UNIT 1–6 BLUEPRINT TEMPLATES (15-PAGE AFFINITY PRINT ARCHITECTURE)
+   ========================================================================== */
+
+/* Centered Bold Unit Banner (Pages 11, 18, 24) */
+.tb-unit-banner {
+  font-family: var(--heading-font);
+  font-size: 16pt;
+  font-weight: 800;
+  text-align: center;
+  color: #000000;
+  margin: 0 0 1.2mm 0;
+  letter-spacing: -0.01em;
+}
+
+/* Affinity Square-Bullet Underlined Section Heading (■ Getting Ready, ■ Conversation, etc.) */
+.tb-square-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 2.5mm;
+  font-family: var(--heading-font);
+  font-size: var(--section-heading-size, 12pt);
+  font-weight: 800;
+  color: #000000;
+  margin: 0 0 1.2mm 0;
+  line-height: 1.2;
+}
+
+.tb-square-bullet {
+  display: inline-block;
+  width: 2.3mm;
+  height: 2.3mm;
+  background-color: #000000;
+  flex-shrink: 0;
+}
+
+.tb-square-heading-text {
+  border-bottom: 1.1pt solid var(--border-black);
+  padding-bottom: 0.4mm;
+}
+
+.tb-subhead-bold {
+  font-family: var(--heading-font);
+  font-size: var(--activity-heading-size, 10.5pt);
+  font-weight: 700;
+  color: #000000;
+  margin: 0 0 0.8mm 0;
+  line-height: 1.24;
+}
+
+.tb-italic-prompt {
+  font-style: italic;
+  font-size: 0.89em;
+  color: #000000;
+  margin: 0 0 1.2mm 0;
+  line-height: 1.28;
+}
+
+/* Page 1 (p.11): Unit Opener */
+.tb-opener-top {
+  display: grid;
+  grid-template-columns: 1fr 78mm;
+  gap: 4mm;
+  align-items: start;
+}
+
+.tb-opener-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border-top: 0.5pt solid #888888;
+  border-left: 0.5pt solid #888888;
+}
+
+.tb-opener-tile {
+  border-right: 0.5pt solid #888888;
+  border-bottom: 0.5pt solid #888888;
+  height: 13mm;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.6mm;
+  box-sizing: border-box;
+  background-color: #ffffff;
+  overflow: hidden;
+}
+
+.tb-opener-tile-svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* Print-crisp grayscale framing for user-uploaded custom images (zero inline styles) */
+.tb-custom-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  filter: grayscale(100%) contrast(1.06);
+}
+
+.tb-custom-img--diagram {
+  width: 100%;
+  max-width: 145mm;
+  max-height: 36mm;
+  object-fit: contain;
+  display: block;
+  margin: 1mm 0 1.5mm 0;
+  filter: grayscale(100%) contrast(1.06);
+}
+
+.tb-custom-img--strip {
+  width: 100%;
+  max-height: 32mm;
+  object-fit: contain;
+  display: block;
+  margin: 1mm 0;
+  border: 0.75pt solid var(--border-black);
+  filter: grayscale(100%) contrast(1.06);
+}
+
+.tb-custom-img--slide {
+  width: 100%;
+  height: 44mm;
+  object-fit: contain;
+  display: block;
+  border: 0.85pt solid var(--border-black);
+  background-color: #ffffff;
+  padding: 1mm;
+  box-sizing: border-box;
+  filter: grayscale(100%) contrast(1.06);
+}
+
+.tb-custom-img--bottom {
+  width: 66mm;
+  height: 16mm;
+  object-fit: contain;
+  display: block;
+  filter: grayscale(100%) contrast(1.06);
+}
+
+.tb-vocab-grid {
+  width: 100%;
+  border-collapse: collapse;
+  border: 0.9pt solid var(--border-black);
+  table-layout: fixed;
+  font-size: 0.87em;
+}
+
+.tb-vocab-grid td {
+  border: 0.6pt solid var(--border-black);
+  padding: 0;
+  text-align: center;
+  vertical-align: top;
+  color: #000000;
+  word-break: break-word;
+}
+
+.tb-vocab-cell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.tb-vocab-word {
+  padding-top: calc(var(--table-cell-padding) * 0.45);
+  padding-bottom: calc(var(--table-cell-padding) * 0.4);
+  padding-left: 3px;
+  padding-right: 3px;
+  line-height: 1.18;
+  font-weight: 500;
+}
+
+.tb-vocab-gloss-space {
+  min-height: var(--vocab-gloss-height, 4mm);
+  border-top: var(--vocab-gloss-border, 0.5pt dotted #888888);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 2px;
+  box-sizing: border-box;
+}
+
+.tb-vocab-gloss-space--hidden {
+  display: none;
+}
+
+.tb-vocab-gloss-teacher {
+  font-family: var(--heading-font);
+  font-size: 0.72em;
+  color: #333333;
+  line-height: 1.15;
+}
+
+.tb-context-list {
+  margin: 0;
+  padding-left: 5.5mm;
+  display: flex;
+  flex-direction: column;
+  gap: 0.95mm;
+  font-size: 0.88em;
+  line-height: 1.26;
+}
+
+.tb-opener-bottom-wrap {
+  margin-top: auto;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.tb-opener-bottom-svg {
+  width: 64mm;
+  height: 15.5mm;
+  display: block;
+}
+
+/* Page 2 (p.12): Reading & Summarize */
+.tb-opinion-list-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6mm;
+}
+
+.tb-opinion-cols-head {
+  display: grid;
+  grid-template-columns: 1fr 18mm 18mm;
+  gap: 2mm;
+  font-family: var(--heading-font);
+  font-size: 0.72em;
+  font-weight: 700;
+  text-align: center;
+}
+
+.tb-opinion-row {
+  display: grid;
+  grid-template-columns: 1fr 18mm 18mm;
+  gap: 2mm;
+  align-items: baseline;
+  font-size: 0.9em;
+  line-height: 1.25;
+}
+
+.tb-opinion-paren {
+  text-align: center;
+  font-family: var(--mono-font);
+  font-size: 0.92em;
+  white-space: nowrap;
+}
+
+.tb-reading-prose {
+  display: flex;
+  flex-direction: column;
+  gap: 1.4mm;
+}
+
+.tb-paragraph--indent {
+  text-indent: 5mm;
+  margin: 0;
+  text-align: justify;
+  line-height: 1.3;
+}
+
+.tb-summary-table td {
+  height: 7.5mm;
+  font-size: 0.86em;
+  text-align: center;
+}
+
+.tb-summary-table .tb-summary-label {
+  width: 24mm;
+  font-family: var(--heading-font);
+  font-weight: 700;
+}
+
+.tb-summary-example {
+  font-style: italic;
+}
+
+.tb-useful-phrases-box {
+  background-color: var(--tint-gray);
+  border: 0.7pt solid var(--border-black);
+  padding: 1.8mm 3.5mm;
+  margin-top: 0.6mm;
+}
+
+.tb-useful-phrases-title {
+  font-family: var(--heading-font);
+  font-size: 0.86em;
+  font-weight: 700;
+  text-align: center;
+  margin: 0 0 1mm 0;
+}
+
+.tb-bullet-list {
+  margin: 0;
+  padding-left: 4.5mm;
+  font-size: 0.86em;
+  line-height: 1.28;
+}
+
+.tb-bullet-list li {
+  margin-bottom: 0.5mm;
+}
+
+/* Page 3 (p.13): Lecture & Fact or Myth */
+.tb-table-compact th,
+.tb-table-compact td {
+  padding-top: calc(var(--table-cell-padding) * 0.75);
+  padding-bottom: calc(var(--table-cell-padding) * 0.75);
+  font-size: 0.87em;
+}
+
+.tb-col-guess {
+  width: 16mm;
+  text-align: center;
+  white-space: nowrap;
+  font-family: var(--heading-font);
+}
+
+.tb-col-truth {
+  width: 58mm;
+  font-size: 0.82em;
+}
+
+/* Page 4 (p.14): Conversation Flow */
+.tb-strategy-block {
+  margin-bottom: 1.4mm;
+  font-size: 0.91em;
+}
+
+.tb-strategy-title {
+  font-family: var(--heading-font);
+  font-weight: 700;
+  font-size: 0.94em;
+  margin: 0 0 0.4mm 0;
+}
+
+.tb-strategy-desc {
+  margin: 0;
+}
+
+.tb-flow-svg {
+  width: 100%;
+  max-width: 138mm;
+  height: auto;
+  display: block;
+  margin: 1mm 0 1.5mm 0;
+}
+
+.tb-col-step {
+  width: 18mm;
+  font-family: var(--heading-font);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Page 5 (p.15): Conversation Questions & Time to Talk */
+.tb-question-list {
+  margin: 0;
+  padding-left: 5.5mm;
+  display: flex;
+  flex-direction: column;
+  gap: 1.7mm;
+  font-size: 0.92em;
+  line-height: 1.3;
+}
+
+.tb-blank-q-line {
+  display: inline-block;
+  width: 88%;
+  border-bottom: 0.65pt solid var(--border-black);
+  height: 3.5mm;
+  vertical-align: bottom;
+}
+
+.tb-tracking-table td {
+  height: 6.5mm;
+}
+
+/* Page 6 & 7 (pp.16–17): Tech Talk & Homework */
+.tb-number-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 0.9em;
+  line-height: 1.32;
+}
+
+.tb-calc-workspace {
+  min-height: 16mm;
+}
+
+.tb-problem-block {
+  margin-bottom: 6mm;
+}
+
+.tb-problem-prompt {
+  margin: 0 0 2mm 0;
+  font-size: 0.94em;
+  line-height: 1.35;
+}
+
+.tb-problem-solution {
+  font-family: var(--heading-font);
+  font-size: 0.84em;
+  font-weight: 700;
+  background-color: var(--tint-gray);
+  border-left: 2pt solid var(--border-black);
+  padding: 1.5mm 2.5mm;
+}
+
+.tb-problem-workbox {
+  height: 16mm;
+  border-bottom: 0.5pt dotted #888888;
+}
+
+.tb-checklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.6mm;
+  font-size: 0.92em;
+}
+
+.tb-checklist-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 2mm;
+}
+
+.tb-checkbox-glyph {
+  font-family: var(--mono-font);
+  font-size: 1.05em;
+  line-height: 1.15;
+}
+
+/* Page 8 (p.18): Unit B Opener — 4-Slide Presentation Preparation */
+.tb-pres-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 2.2mm;
+}
+
+.tb-pres-row {
+  display: grid;
+  grid-template-columns: 74mm 1fr;
+  gap: 3.5mm;
+  align-items: start;
+}
+
+.tb-slide-card {
+  border: 0.85pt solid var(--border-black);
+  padding: 1.8mm 2.2mm;
+  background-color: #ffffff;
+  min-height: 46mm;
+  display: flex;
+  flex-direction: column;
+  gap: 1mm;
+}
+
+.tb-slide-kicker {
+  font-family: var(--heading-font);
+  font-size: 0.62em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #333333;
+}
+
+.tb-slide-title {
+  font-family: var(--heading-font);
+  font-size: 0.82em;
+  font-weight: 800;
+  color: #000000;
+  border-bottom: 0.5pt solid #888888;
+  padding-bottom: 0.6mm;
+}
+
+.tb-slide-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.tb-slide-split {
+  display: grid;
+  grid-template-columns: 1fr 16mm;
+  gap: 1.5mm;
+  align-items: center;
+}
+
+.tb-slide-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1mm;
+}
+
+.tb-slide-bullets {
+  margin: 0;
+  padding-left: 3.2mm;
+  font-family: var(--heading-font);
+  font-size: 0.63em;
+  line-height: 1.25;
+}
+
+.tb-slide-bullets--compact {
+  font-size: 0.6em;
+  line-height: 1.2;
+}
+
+.tb-slide-mini-svg {
+  width: 16mm;
+  height: 20mm;
+  display: block;
+}
+
+.tb-slide-wide-svg {
+  width: 100%;
+  height: 16mm;
+  display: block;
+}
+
+.tb-slide-dark-footer {
+  background-color: #111111;
+  color: #ffffff;
+  font-family: var(--heading-font);
+  font-size: 0.6em;
+  font-weight: 700;
+  padding: 1mm 1.8mm;
+  text-align: center;
+}
+
+.tb-slide-script-heading {
+  font-family: var(--heading-font);
+  font-size: 0.9em;
+  font-weight: 700;
+  margin: 0 0 0.8mm 0;
+}
+
+.tb-slide-script-text {
+  margin: 0;
+  font-size: 0.84em;
+  line-height: 1.3;
+  text-align: justify;
+}
+
+/* Page 9 (p.19): Presentation Day */
+.tb-cls-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2.2mm;
+  margin: 1mm 0;
+}
+
+.tb-cls-panel {
+  border: 0.8pt solid var(--border-black);
+  padding: 1.5mm 2mm;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.8mm;
+  background-color: #ffffff;
+}
+
+.tb-cls-step {
+  align-self: flex-start;
+  font-family: var(--heading-font);
+  font-size: 0.84em;
+  font-weight: 800;
+}
+
+.tb-cls-svg {
+  width: 100%;
+  height: 19mm;
+}
+
+.tb-cls-caption {
+  font-family: var(--heading-font);
+  font-size: 0.72em;
+  font-weight: 600;
+  text-align: center;
+  line-height: 1.2;
+}
+
+.tb-practice-chunk {
+  font-size: 0.9em;
+  line-height: 1.35;
+  margin: 0;
+  padding: 1.5mm 2.5mm;
+  border-left: 1.5pt solid var(--border-black);
+  background-color: var(--tint-gray);
+}
+
+.tb-notes-table td {
+  height: calc(var(--writing-row-height, 10mm) * 0.78);
+}
+
+/* Page 10 (p.20): Upgraded Describe It & Target Grammar */
+.tb-grammar-table td {
+  white-space: pre-line;
+  font-size: 0.86em;
+  vertical-align: top;
+}
+
+.tb-describe-trio {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2.8mm;
+}
+
+.tb-trio-frame {
+  border: 0.7pt solid var(--border-black);
+  padding: 1.2mm 1.5mm;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.8mm;
+}
+
+.tb-trio-graphic {
+  width: 100%;
+  height: 30mm;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tb-trio-caption {
+  font-family: var(--heading-font);
+  font-size: 0.74em;
+  font-weight: 700;
+  text-align: center;
+  margin: 0;
+}
+
+.tb-guided-group {
+  margin-top: 1.2mm;
+}
+
+.tb-guided-title {
+  font-style: italic;
+  font-weight: 700;
+  font-size: 0.9em;
+  margin: 0 0 0.6mm 0;
+}
+
+.tb-guided-list {
+  margin: 0;
+  padding-left: 5mm;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9mm;
+  font-size: 0.88em;
+  line-height: 1.32;
+}
+
+/* Page 11 (p.21): Grammar Game */
+.tb-dialogue-plain {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9mm;
+  font-size: 0.92em;
+  padding-left: 4mm;
+}
+
+.tb-mystery-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4.5mm;
+  font-size: 0.94em;
+  font-weight: 600;
+  padding: 2mm 3mm;
+  border: 0.75pt solid var(--border-black);
+  background-color: var(--tint-gray);
+}
+
+/* Page 12 & 13 (pp.22–23): Discussion Prep & Practice */
+.tb-brainstorm-table td {
+  height: var(--writing-row-height, 10mm);
+}
+
+.tb-lang-table td {
+  white-space: pre-line;
+  font-size: 0.88em;
+}
+
+.tb-lang-cat {
+  width: 44mm;
+  font-family: var(--heading-font);
+  font-weight: 700;
+  text-align: center;
+  background-color: var(--tint-gray);
+}
+
+.tb-guided-placeholder {
+  border: 0.7pt dashed #666666;
+  padding: 2.5mm 3mm;
+  min-height: 18mm;
+}
+
+.tb-verdict-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2.8mm;
+  margin-top: 1.5mm;
+  font-size: 0.92em;
+}
+
+.tb-verdict-row {
+  display: flex;
+  align-items: baseline;
+  gap: 2mm;
+}
+
+.tb-verdict-line-sm {
+  display: inline-block;
+  width: 42mm;
+  border-bottom: 0.65pt solid var(--border-black);
+}
+
+.tb-verdict-line-lg {
+  display: inline-block;
+  flex: 1;
+  border-bottom: 0.65pt solid var(--border-black);
+}
+
+/* Page 14 & 15 (pp.24–25): Going Deeper Reading Exchange & Telling Stories */
+.tb-exchange-table td {
+  height: var(--writing-row-height, 10mm);
+  font-size: 0.85em;
+  vertical-align: top;
+}
+
+.tb-exchange-prompt-cell {
+  width: 62mm;
+}
+
+.tb-compare-block {
+  margin-bottom: 2mm;
+  font-size: 0.9em;
+}
+
+.tb-story-box {
+  border: 0.75pt solid var(--border-black);
+  padding: 3.5mm 4mm;
+  min-height: 48mm;
+  background-color: #ffffff;
+  font-size: 0.94em;
+  line-height: 1.4;
+}
+
+.tb-review-box {
+  border: 0.75pt solid var(--border-black);
+  padding: 3mm 4mm;
+  background-color: var(--tint-gray);
+}
+
+/* ==========================================================================
+   COMPOSABLE WORDPRESS-STYLE BLOCK PRINT STYLES (ZERO INLINE STYLES)
+   ========================================================================== */
+
+.tb-block-stack {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--section-gap-mm, 3mm) * 0.62);
+}
+
+.tb-block-wrap {
+  position: relative;
+  border-radius: 1px;
+  transition: outline-color 120ms ease;
+}
+
+.tb-block-wrap:hover {
+  outline: 1px dashed rgba(29, 78, 216, 0.35);
+  outline-offset: 1px;
+}
+
+.tb-block-wrap--selected {
+  outline: 1.5px solid #1d4ed8;
+  outline-offset: 1.5px;
+}
+
+.tb-activity-heading {
+  font-family: var(--heading-font);
+  font-size: var(--activity-heading-size, 10.5pt);
+  font-weight: 700;
+  line-height: 1.2;
+  margin: 0.8mm 0 0.2mm 0;
+  color: #000000;
+}
+
+.tb-activity-subheading {
+  font-family: var(--heading-font);
+  font-size: var(--activity-subheading-size, 9.5pt);
+  font-weight: 700;
+  line-height: 1.22;
+  margin: 0.6mm 0 0.1mm 0;
+  color: #000000;
+}
+
+.tb-activity-subsubheading {
+  font-family: var(--heading-font);
+  font-size: var(--activity-subsubheading-size, 9pt);
+  font-weight: 700;
+  line-height: 1.22;
+  margin: 0.4mm 0 0 0;
+  color: #000000;
+}
+
+.tb-instructions-group,
+.tb-body-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6mm;
+}
+
+.tb-instructions {
+  font-family: var(--body-font);
+  font-size: var(--instruction-font-size, 9pt);
+  font-style: italic;
+  line-height: 1.3;
+  margin: 0;
+  color: #000000;
+}
+
+.tb-callout-box {
+  border: 0.75pt solid var(--border-black);
+  background-color: var(--tint-gray);
+  padding: 2mm 3mm;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6mm;
+}
+
+.tb-callout-title {
+  font-family: var(--heading-font);
+  font-size: var(--activity-subsubheading-size, 9pt);
+  font-weight: 700;
+  margin: 0 0 0.4mm 0;
+}
+
+.tb-callout-line {
+  font-size: 0.9em;
+  line-height: 1.32;
+  margin: 0;
+}
+
+.tb-table-handwriting td {
+  height: var(--writing-row-height, 10mm);
+  vertical-align: top;
+}
+
+.tb-columns {
+  display: grid;
+  gap: 3.5mm;
+  align-items: start;
+}
+
+.tb-columns--35-65 {
+  grid-template-columns: 35% 1fr;
+}
+
+.tb-columns--50-50 {
+  grid-template-columns: 1fr 1fr;
+}
+
+.tb-columns--65-35 {
+  grid-template-columns: 1fr 35%;
+}
+
+.tb-columns-col {
+  display: flex;
+  flex-direction: column;
+  gap: 1.2mm;
+  min-width: 0;
+}
+
+.tb-columns-item {
+  min-width: 0;
+}
+
+.tb-img-block {
+  margin: 0.5mm 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1mm;
+}
+
+.tb-img-block--compact .tb-custom-img-block {
+  max-height: 24mm;
+  max-width: 100%;
+  object-fit: contain;
+  filter: grayscale(100%);
+}
+
+.tb-img-block--compact .tb-graphic-frame--full,
+.tb-img-block--compact .tb-graphic-frame--split {
+  height: 38mm;
+}
+
+.tb-img-block--standard .tb-custom-img-block {
+  max-height: 44mm;
+  max-width: 100%;
+  object-fit: contain;
+  filter: grayscale(100%);
+}
+
+.tb-img-block--wide .tb-custom-img-block {
+  width: 100%;
+  max-height: 62mm;
+  object-fit: contain;
+  filter: grayscale(100%);
+}
+
+.tb-img-caption {
+  font-family: var(--heading-font);
+  font-size: 0.78em;
+  text-align: center;
+  color: #111111;
+}
+
+.tb-img-empty-frame {
+  width: 100%;
+  min-height: 20mm;
+  border: 0.75pt dashed #888888;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--heading-font);
+  font-size: 0.8em;
+  color: #666666;
+  padding: 2mm;
+}
+
+.tb-opener-grid--2 {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.tb-opener-grid--3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.tb-describe-visual-card {
+  width: 100%;
+  border: 0.75pt solid var(--border-black);
+  padding: 1.8mm 2.2mm;
+  display: flex;
+  flex-direction: column;
+  gap: 1mm;
+}
+
+.tb-describe-visual-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2mm;
+  border-bottom: 0.5pt solid #999999;
+  padding-bottom: 0.8mm;
+}
+
+.tb-dialogue-block {
+  display: flex;
+  flex-direction: column;
+  gap: 1.2mm;
+}
+
+.tb-dialogue-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5mm;
+}
+
+.tb-dialogue-track {
+  font-family: var(--heading-font);
+  font-size: 0.8em;
+  font-weight: 700;
+}
+
+.tb-empty-sheet-hint {
+  margin: auto;
+  font-family: var(--heading-font);
+  font-size: 9pt;
+  color: #666666;
+  border: 0.75pt dashed #999999;
+  padding: 6mm 10mm;
+  text-align: center;
+}
+
+/* ==========================================================================
    PRINT EXPORT ENGINE (@media print) — EXACT VECTOR SPREADS, ZERO APP CHROME
    ========================================================================== */
 
@@ -768,6 +1769,11 @@
     outline: none !important;
     border-right: none !important;
     cursor: default;
+  }
+
+  .tb-print-export-root .tb-block-wrap,
+  .tb-print-export-root .tb-block-wrap--selected {
+    outline: none !important;
   }
 
   .tb-print-export-root .tb-sheet::before,

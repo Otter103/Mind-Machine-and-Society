@@ -1,4 +1,5 @@
-import type { Book, BookStyles, PagePolish } from '../types/book';
+import type { Book, BookStyles, PageBlueprint, PageBlock, PagePolish } from '../types/book';
+import { ensureBookHasBlocks } from './blockMigration';
 
 export const DEFAULT_BOOK_STYLES: BookStyles = {
   bodyFont: "'Source Serif 4', Georgia, serif",
@@ -8,6 +9,14 @@ export const DEFAULT_BOOK_STYLES: BookStyles = {
   headerTintPct: 8,
   clozeMinWidthPx: 52,
   clozeStrokePx: 1.25,
+  vocabGlossHeightMm: 4,
+  vocabGlossGuide: 'dotted',
+  sectionHeadingPt: 12,
+  activityHeadingPt: 10.5,
+  activitySubheadingPt: 9.5,
+  activitySubsubheadingPt: 9,
+  instructionFontPt: 9,
+  writingRowHeightMm: 10,
 };
 
 export const DEFAULT_PAGE_POLISH: PagePolish = {
@@ -46,6 +55,42 @@ export function sanitizeBookStyles(raw: Partial<BookStyles> | undefined): BookSt
       90,
     ),
     clozeStrokePx: clamp(Number(raw?.clozeStrokePx ?? DEFAULT_BOOK_STYLES.clozeStrokePx), 1, 2),
+    vocabGlossHeightMm: clamp(
+      Number(raw?.vocabGlossHeightMm ?? DEFAULT_BOOK_STYLES.vocabGlossHeightMm),
+      0,
+      10,
+    ),
+    vocabGlossGuide: raw?.vocabGlossGuide === 'none' ? 'none' : 'dotted',
+    sectionHeadingPt: clamp(
+      Number(raw?.sectionHeadingPt ?? DEFAULT_BOOK_STYLES.sectionHeadingPt),
+      10,
+      16,
+    ),
+    activityHeadingPt: clamp(
+      Number(raw?.activityHeadingPt ?? DEFAULT_BOOK_STYLES.activityHeadingPt),
+      9,
+      15,
+    ),
+    activitySubheadingPt: clamp(
+      Number(raw?.activitySubheadingPt ?? DEFAULT_BOOK_STYLES.activitySubheadingPt),
+      8.5,
+      13,
+    ),
+    activitySubsubheadingPt: clamp(
+      Number(raw?.activitySubsubheadingPt ?? DEFAULT_BOOK_STYLES.activitySubsubheadingPt),
+      8,
+      12,
+    ),
+    instructionFontPt: clamp(
+      Number(raw?.instructionFontPt ?? DEFAULT_BOOK_STYLES.instructionFontPt),
+      8,
+      11.5,
+    ),
+    writingRowHeightMm: clamp(
+      Number(raw?.writingRowHeightMm ?? DEFAULT_BOOK_STYLES.writingRowHeightMm),
+      6,
+      18,
+    ),
   };
 }
 
@@ -107,17 +152,13 @@ export function validateBookJson(input: unknown): ValidationResult {
           id: typeof pageObj.id === 'string' && pageObj.id.trim() ? pageObj.id.trim() : `u${idx + 1}-p${pIdx + 1}`,
           title: typeof pageObj.title === 'string' && pageObj.title.trim() ? pageObj.title.trim() : `Page ${pIdx + 1}`,
           subSection: pageObj.subSection === 'B' ? 'B' : 'A',
-          templateType: (pageObj.templateType as Book['units'][0]['pages'][0]['templateType']) || 'reading',
+          templateType: (pageObj.templateType as Book['units'][0]['pages'][0]['templateType']) || 'block-page',
           runningHeader: typeof pageObj.runningHeader === 'string' ? pageObj.runningHeader : '',
           polish: sanitizePagePolish(pageObj.polish as Partial<PagePolish>),
-          content: (pageObj.content && typeof pageObj.content === 'object'
-            ? pageObj.content
-            : {
-                unitLabel: `Unit ${idx + 1}`,
-                activityTitle: String(pageObj.title || 'Untitled Activity'),
-                instruction: '',
-                blocks: [],
-              }) as Book['units'][0]['pages'][0]['content'],
+          ...(Array.isArray(pageObj.blocks) ? { blocks: pageObj.blocks as PageBlock[] } : {}),
+          ...(pageObj.content && typeof pageObj.content === 'object'
+            ? { content: pageObj.content as Book['units'][0]['pages'][0]['content'] }
+            : {}),
         };
       }),
     };
@@ -143,28 +184,36 @@ export function validateBookJson(input: unknown): ValidationResult {
         return {
           id: typeof pageObj.id === 'string' && pageObj.id.trim() ? pageObj.id.trim() : `bm${idx + 1}-p${pIdx + 1}`,
           title: typeof pageObj.title === 'string' && pageObj.title.trim() ? pageObj.title.trim() : `Page ${pIdx + 1}`,
-          templateType: (pageObj.templateType as Book['units'][0]['pages'][0]['templateType']) || 'listening-script',
+          templateType: (pageObj.templateType as Book['units'][0]['pages'][0]['templateType']) || 'block-page',
           runningHeader: typeof pageObj.runningHeader === 'string' ? pageObj.runningHeader : '',
           polish: sanitizePagePolish(pageObj.polish as Partial<PagePolish>),
-          content: (pageObj.content && typeof pageObj.content === 'object'
-            ? pageObj.content
-            : {
-                unitLabel: 'Back Matter',
-                activityTitle: String(pageObj.title || 'Untitled'),
-                instruction: '',
-                blocks: [],
-              }) as Book['units'][0]['pages'][0]['content'],
+          ...(Array.isArray(pageObj.blocks) ? { blocks: pageObj.blocks as PageBlock[] } : {}),
+          ...(pageObj.content && typeof pageObj.content === 'object'
+            ? { content: pageObj.content as Book['units'][0]['pages'][0]['content'] }
+            : {}),
         };
       }),
     };
   });
 
-  const normalized: Book = {
+  const rawBlueprints = Array.isArray(candidate.blueprints) ? candidate.blueprints : [];
+  const blueprints: PageBlueprint[] = rawBlueprints
+    .slice(0, 30)
+    .filter((bp): bp is Record<string, unknown> => Boolean(bp && typeof bp === 'object'))
+    .map((bp, idx) => ({
+      id: typeof bp.id === 'string' && bp.id.trim() ? bp.id.trim() : `bp-${idx + 1}`,
+      name: typeof bp.name === 'string' && bp.name.trim() ? bp.name.trim().slice(0, 120) : `Blueprint ${idx + 1}`,
+      description: typeof bp.description === 'string' ? bp.description.trim().slice(0, 240) : '',
+      subSection: bp.subSection === 'B' ? 'B' : bp.subSection === 'A' ? 'A' : undefined,
+      blocks: Array.isArray(bp.blocks) ? (bp.blocks as PageBlock[]) : [],
+    }));
+
+  const normalized: Book = ensureBookHasBlocks({
     id:
       typeof candidate.id === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(candidate.id)
         ? candidate.id
         : 'mind-machine-society-main',
-    schemaVersion: typeof candidate.schemaVersion === 'number' ? clamp(candidate.schemaVersion, 1, 100) : 1,
+    schemaVersion: typeof candidate.schemaVersion === 'number' ? clamp(candidate.schemaVersion, 1, 100) : 3,
     title: candidate.title.trim().slice(0, 200),
     subtitle: typeof candidate.subtitle === 'string' ? candidate.subtitle.trim().slice(0, 300) : '',
     pageSize,
@@ -173,7 +222,8 @@ export function validateBookJson(input: unknown): ValidationResult {
     styles: sanitizeBookStyles(candidate.styles as Partial<BookStyles>),
     units: units as Book['units'],
     backMatter: backMatter as Book['backMatter'],
-  };
+    blueprints,
+  });
 
   return { ok: true, book: normalized };
 }

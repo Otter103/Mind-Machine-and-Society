@@ -1,10 +1,12 @@
-import type { DescribeItMode, DescribeItStage } from '../types/book';
+import type { DescribeItMode, DescribeItStage, GrammarRuleRow } from '../types/book';
 
 export interface DescribeItModePreset {
   mode: DescribeItMode;
   shortLabel: string;
   fullLabel: string;
   flowSummary: string;
+  targetGrammarHeading: string;
+  grammarRows: GrammarRuleRow[];
   stages: [DescribeItStage, DescribeItStage, DescribeItStage];
   defaultInstruction: string;
   modelDialogue: { speaker: string; text: string }[];
@@ -17,8 +19,29 @@ export const DESCRIBE_IT_PRESETS: Record<DescribeItMode, DescribeItModePreset> =
     shortLabel: 'Mode A: Physical Object',
     fullLabel: 'Mode A — Physical Object',
     flowSummary: 'Material & Category → Key Parts & Location → Function & Purpose',
+    targetGrammarHeading: 'Target Grammar: Describing Objects & Tools',
+    grammarRows: [
+      {
+        id: 'gr-1',
+        point: 'Relative Clause (関係代名詞)\n(what it is and does)',
+        pattern: 'It is a [noun] that [verb-s]…',
+        examples: 'It is a tool that cuts paper.\nIt is a machine that generates power.',
+      },
+      {
+        id: 'gr-2',
+        point: 'Passive Voice (受動態)\n(material and purpose)',
+        pattern: 'It is made of [material].\nIt is used for [verb]-ing…',
+        examples: 'It is made of steel and plastic.\nIt is used for measuring length.',
+      },
+      {
+        id: 'gr-3',
+        point: 'Location & Parts\n(There is / are 構文)',
+        pattern: 'At / On the [place], there is a [part].\nAt / On the [place], there are [parts].',
+        examples: 'On the side, there is a lock button.\nAt the top, there are two metal jaws.',
+      },
+    ],
     defaultInstruction:
-      'Work in pairs. Study the model for the Tape Measure, then take turns describing Item A and Item B using the three-step structure below.',
+      'Fill in the blanks using the Target Grammar and the diagram labels. Change the verb form if needed.',
     stages: [
       {
         label: '1. Material & Category',
@@ -52,9 +75,9 @@ export const DESCRIBE_IT_PRESETS: Record<DescribeItMode, DescribeItModePreset> =
       },
     ],
     defaultModelSentences: [
-      'Material & Category: A compact measuring instrument with an ABS housing and a spring-loaded steel ribbon.',
-      'Key Parts & Location: A sliding lock switch on the top face and a riveted zero-point hook at the tip.',
-      'Function & Purpose: Used in mechanical workshops to measure linear distances up to 5 meters.',
+      'A tape measure is a tool that measures distance.',
+      'It is made of plastic and steel, and it is used for measuring length.',
+      'On the case, there is a blade lock to hold the extended tape.',
     ],
   },
   'technical-process': {
@@ -62,8 +85,29 @@ export const DESCRIBE_IT_PRESETS: Record<DescribeItMode, DescribeItModePreset> =
     shortLabel: 'Mode B: Technical Process',
     fullLabel: 'Mode B — Technical Process',
     flowSummary: 'Input / Trigger → Sequence / Conversion → Output / Result',
+    targetGrammarHeading: 'Target Grammar: Describing Technical Processes',
+    grammarRows: [
+      {
+        id: 'gr-p1',
+        point: 'Input & Trigger\n(When / Once clauses)',
+        pattern: 'When [trigger] occurs, [input] enters the [stage].',
+        examples: 'When the switch closes, current enters the coil.\nOnce water boils, steam enters the cylinder.',
+      },
+      {
+        id: 'gr-p2',
+        point: 'Process Passive\n(is + past participle)',
+        pattern: 'The [input] is converted / transferred into [state].',
+        examples: 'Thermal energy is converted into mechanical torque.\nThe signal is filtered by the amplifier.',
+      },
+      {
+        id: 'gr-p3',
+        point: 'Sequence & Output\n(First / Next / Finally)',
+        pattern: 'Finally, the system produces [output] to [result].',
+        examples: 'Finally, the generator produces alternating current.\nAs a result, the motor stops automatically.',
+      },
+    ],
     defaultInstruction:
-      'Work in pairs. Trace the signal or energy path in the diagram, then explain each process clearly using passive and sequence verbs.',
+      'Trace the input, conversion steps, and final output in each diagram. Complete the guided practice sentences.',
     stages: [
       {
         label: '1. Input & Trigger',
@@ -97,9 +141,9 @@ export const DESCRIBE_IT_PRESETS: Record<DescribeItMode, DescribeItModePreset> =
       },
     ],
     defaultModelSentences: [
-      'Input / Trigger: Operator applies linear pull force to extend the coiled spring blade.',
-      'Sequence / Conversion: Mechanical tension is stored in the internal spiral recoil spring while the cam lock holds position.',
-      'Output / Result: Stable linear reading on the millimeter scale followed by controlled automatic retraction.',
+      'First, linear pull force extends the spring-loaded steel blade from the housing.',
+      'Next, mechanical tension is stored inside the coiled recoil spring while the lock holds position.',
+      'Finally, releasing the lock returns the blade smoothly into the case.',
     ],
   },
   'lab-experiment': {
@@ -107,8 +151,29 @@ export const DESCRIBE_IT_PRESETS: Record<DescribeItMode, DescribeItModePreset> =
     shortLabel: 'Mode C: Lab Experiment / Test',
     fullLabel: 'Mode C — Lab Experiment / Test',
     flowSummary: 'Apparatus Setup → Step-by-Step Procedure → Observation / Measurement',
+    targetGrammarHeading: 'Target Grammar: Describing Lab Experiments & Tests',
+    grammarRows: [
+      {
+        id: 'gr-l1',
+        point: 'Apparatus Setup\n(Imperative / Setup)',
+        pattern: 'Place the [specimen] on [surface] and zero the [gauge].',
+        examples: 'Place the sample in the clamp and zero the sensor.\nConnect the voltmeter across the resistor.',
+      },
+      {
+        id: 'gr-l2',
+        point: 'Procedure & Condition\n(while / until clauses)',
+        pattern: 'Apply [action/load] while keeping [part] aligned.',
+        examples: 'Increase the load slowly while watching the dial.\nHeat the beaker until the liquid reaches 80°C.',
+      },
+      {
+        id: 'gr-l3',
+        point: 'Observation & Data\n(Record / Compare)',
+        pattern: 'Record the [reading] and compare it against [spec].',
+        examples: 'Record the diameter to the nearest 0.05 mm.\nCompare the average value against the tolerance.',
+      },
+    ],
     defaultInstruction:
-      'Work in pairs. Review the bench setup and explain how to conduct the calibration or measurement test and record the observed data.',
+      'Review the apparatus setup and test procedure. Fill in the blanks using accurate lab instructions and measurement terms.',
     stages: [
       {
         label: '1. Apparatus Setup',
@@ -142,9 +207,9 @@ export const DESCRIBE_IT_PRESETS: Record<DescribeItMode, DescribeItModePreset> =
       },
     ],
     defaultModelSentences: [
-      'Apparatus Setup: Secure the calibration block on the workbench and verify hook play at zero.',
-      'Step-by-Step Procedure: Extend the blade flush along the edge, engage the thumb lock, and read perpendicular to the scale.',
-      'Observation / Measurement: Record length to ±0.5 mm across three trials to verify repeatability.',
+      'First, secure the calibration block on the workbench and verify zero alignment.',
+      'Next, align the measuring edge flush with the specimen and engage the lock.',
+      'Finally, record three readings to verify repeatability within tolerance.',
     ],
   },
 };

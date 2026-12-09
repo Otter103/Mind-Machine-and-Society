@@ -159,6 +159,9 @@ export const ReadingEditor: React.FC<ReadingEditorProps> = ({ content, onChange 
                     }
                     className="text-[11px] border border-slate-300 rounded px-2 py-0.5 bg-white"
                   >
+                    <option value="A">A (Agree)</option>
+                    <option value="D">D (Disagree)</option>
+                    <option value="N">N (Not Given)</option>
                     <option value="Agree">Agree</option>
                     <option value="Disagree">Disagree</option>
                     <option value="Partly Agree">Partly Agree</option>
