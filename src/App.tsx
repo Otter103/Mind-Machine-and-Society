@@ -166,13 +166,30 @@ function StudioWorkspace() {
   }, [book.styles, book.insideMarginMm, book.outsideMarginMm]);
 
   // 2. Persist immediately to localStorage (Data Safety First)
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(book));
-    } catch {
-      // Ignore storage quota errors in restricted sandboxes
+ useEffect(() => {
+  try {
+    const referencedIds = extractReferencedAssetIds(book);
+    const embeddedMedia: Record<string, string> = {};
+
+    for (const id of referencedIds) {
+      if (mediaAssets[id]?.dataUrl) {
+        embeddedMedia[id] = mediaAssets[id].dataUrl;
+      }
     }
-  }, [book]);
+
+    const payload =
+      Object.keys(embeddedMedia).length > 0
+        ? { ...book, embeddedMedia }
+        : book;
+
+    window.localStorage.setItem(
+      LOCAL_STORAGE_KEY,
+      JSON.stringify(payload)
+    );
+  } catch {
+    // Ignore storage quota errors in restricted sandboxes
+  }
+}, [book, mediaAssets]);
 
   // 3. Firebase Auth listener + initial cloud fetch when signed in
   useEffect(() => {
