@@ -619,16 +619,19 @@ function StudioWorkspace() {
           }
           if (parsed && typeof parsed === 'object' && parsed.embeddedMedia && typeof parsed.embeddedMedia === 'object') {
             const rawMedia = parsed.embeddedMedia as Record<string, unknown>;
-            const normalizedMedia: Record<string, string> = {};
+            const normalizedMedia: Record<string, { dataUrl: string; name?: string }> = {};
             for (const [id, entry] of Object.entries(rawMedia)) {
               if (typeof entry === 'string') {
-                normalizedMedia[id] = entry;
+                normalizedMedia[id] = { dataUrl: entry };
               } else if (
                 entry &&
                 typeof entry === 'object' &&
                 typeof (entry as { dataUrl?: unknown }).dataUrl === 'string'
               ) {
-                normalizedMedia[id] = (entry as { dataUrl: string }).dataUrl;
+                normalizedMedia[id] = {
+                  dataUrl: (entry as { dataUrl: string }).dataUrl,
+                  name: (entry as { name?: string }).name,
+                };
               }
             }
             if (Object.keys(normalizedMedia).length > 0) {
