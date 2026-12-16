@@ -664,6 +664,7 @@ test('ExportDocument extracts ImageGridBlock with tiles', () => {
   assert.equal((grid as any).tiles.length, 2);
   assert.equal((grid as any).tiles[0].label, 'Image A');
   assert.equal((grid as any).tiles[1].label, 'Image B');
+  assert.equal((grid as any).tiles[1].imageId, 'custom-123');
 });
 
 test('ExportDocument extracts ImageBlock with caption and image ID', () => {
@@ -681,6 +682,7 @@ test('ExportDocument extracts ImageBlock with caption and image ID', () => {
   const image = doc.units[0].pages[0].elements[0] as any;
 
   assert.equal(image.kind, 'image');
+  assert.equal(image.imageId, 'my-image-123');
   assert.equal(image.caption, 'Test Image Caption');
   assert.equal(image.size, 'standard');
   assert.equal(image.customImageId, 'my-image-123');
@@ -701,6 +703,7 @@ test('ExportDocument preserves ImageBlock customImageId for media lookup', () =>
   const image = doc.units[0].pages[0].elements[0] as any;
 
   assert.equal(image.kind, 'image');
+  assert.equal(image.imageId, 'imported-image-456');
   assert.equal(image.customImageId, 'imported-image-456');
   assert.equal(image.caption, 'Custom Image');
   assert.equal(image.size, 'wide');

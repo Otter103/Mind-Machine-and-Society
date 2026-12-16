@@ -220,7 +220,7 @@ function extractVocabGridBlock(block: VocabGridBlock): ExportVocabGrid {
 function extractImageGridBlock(block: ImageGridBlock): ExportImageGrid {
   const tiles: ImageGridTile[] = (block.tiles || []).map((tile) => ({
     label: tile.label,
-    customImageId: tile.customImageId,
+    imageId: tile.customImageId,
     builtInIndex: tile.builtInIndex,
   }));
 
@@ -237,6 +237,7 @@ function extractImageGridBlock(block: ImageGridBlock): ExportImageGrid {
 function extractImageBlock(block: ImageBlock): ExportImage {
   return {
     kind: 'image',
+    imageId: block.customImageId,
     caption: block.caption,
     size: block.size,
     customImageId: block.customImageId,

@@ -25,9 +25,27 @@ import {
   ExportColumns,
   ExportVocabGrid,
   ExportImageGrid,
+  ExportImage,
   ExportUnsupported,
   DialogueLine,
 } from '../exportModel';
+import { parseClozeSegments } from '../../utils/cloze';
+
+export type DocxClozeMode = 'student' | 'teacher';
+
+interface DocxRenderContext {
+  clozeMode: DocxClozeMode;
+  numberingConfigs: Array<{
+    reference: string;
+    levels: Array<{
+      level: number;
+      format: 'decimal' | 'bullet';
+      text: string;
+      alignment: 'left';
+    }>;
+  }>;
+  nextListId: number;
+}
 
 /**
  * Exports an ExportDocument to Microsoft Word DOCX format.
@@ -48,14 +66,22 @@ import {
  * Images are represented with descriptive placeholders.
  * Unsupported content is reported in a diagnostic section.
  */
-export async function exportDocumentToDocx(doc: ExportDocument): Promise<Uint8Array> {
+export async function exportDocumentToDocx(
+  doc: ExportDocument,
+  options: { clozeMode?: DocxClozeMode } = {},
+): Promise<Uint8Array> {
   const sections: (Paragraph | Table)[] = [];
   const unsupportedElements: { location: string; reason: string }[] = [];
+  const context: DocxRenderContext = {
+    clozeMode: options.clozeMode ?? 'student',
+    numberingConfigs: [],
+    nextListId: 0,
+  };
 
   // Document title as cover-like section
   sections.push(
     new Paragraph({
-      text: doc.title,
+      children: parseTextWithFormatting(doc.title, context.clozeMode),
       style: 'Heading1',
       spacing: { after: 400 },
     })
@@ -66,7 +92,7 @@ export async function exportDocumentToDocx(doc: ExportDocument): Promise<Uint8Ar
     // Unit title
     sections.push(
       new Paragraph({
-        text: unit.title,
+        children: parseTextWithFormatting(unit.title, context.clozeMode),
         style: 'Heading1',
         spacing: { before: 400, after: 200 },
         pageBreakBefore: false,
@@ -79,7 +105,7 @@ export async function exportDocumentToDocx(doc: ExportDocument): Promise<Uint8Ar
       if (page.title) {
         sections.push(
           new Paragraph({
-            text: page.title,
+            children: parseTextWithFormatting(page.title, context.clozeMode),
             style: 'Heading2',
             spacing: { before: 200, after: 100 },
           })
@@ -90,7 +116,8 @@ export async function exportDocumentToDocx(doc: ExportDocument): Promise<Uint8Ar
       for (const element of page.elements) {
         const { paragraphs: elemParagraphs, unsupported: elemUnsupported } = elementToDocxParagraphs(
           element,
-          `Unit "${unit.title}", Page "${page.title || '(untitled)'}"`
+          `Unit "${unit.title}", Page "${page.title || '(untitled)'}"`,
+          context,
         );
         sections.push(...elemParagraphs);
         unsupportedElements.push(...elemUnsupported);
@@ -130,6 +157,7 @@ export async function exportDocumentToDocx(doc: ExportDocument): Promise<Uint8Ar
   // Create document with custom styles and sections
   const docDefinition = new Document({
     styles: createCustomStyles(),
+    numbering: { config: context.numberingConfigs },
     sections: [
       {
         properties: {
@@ -232,50 +260,54 @@ function createCustomStyles() {
  */
 function elementToDocxParagraphs(
   element: ExportElement,
-  location: string
+  location: string,
+  context: DocxRenderContext,
 ): { paragraphs: (Paragraph | Table)[]; unsupported: Array<{ location: string; reason: string }> } {
   const paragraphs: (Paragraph | Table)[] = [];
   const unsupported: Array<{ location: string; reason: string }> = [];
 
   switch (element.kind) {
     case 'heading':
-      paragraphs.push(...headingToDocx(element as ExportHeading));
+      paragraphs.push(...headingToDocx(element as ExportHeading, context.clozeMode));
       break;
 
     case 'paragraph':
-      paragraphs.push(...paragraphToDocx(element as ExportParagraph));
+      paragraphs.push(...paragraphToDocx(element as ExportParagraph, context.clozeMode));
       break;
 
     case 'table':
-      paragraphs.push(...tableToDocx(element as ExportTable));
+      paragraphs.push(...tableToDocx(element as ExportTable, context.clozeMode));
       break;
 
     case 'list':
-      paragraphs.push(...listToDocx(element as ExportList));
+      paragraphs.push(...listToDocx(element as ExportList, context));
       break;
 
     case 'dialogue':
-      paragraphs.push(...dialogueToDocx(element as ExportDialogue));
+      paragraphs.push(...dialogueToDocx(element as ExportDialogue, context.clozeMode));
       break;
 
     case 'writing-lines':
-      paragraphs.push(...writingLinesToDocx(element as ExportWritingLines));
+      paragraphs.push(...writingLinesToDocx(element as ExportWritingLines, context.clozeMode));
       break;
 
-    case 'columns':
-      paragraphs.push(...columnsToDocx(element as ExportColumns, location));
+    case 'columns': {
+      const nested = columnsToDocx(element as ExportColumns, location, context);
+      paragraphs.push(...nested.paragraphs);
+      unsupported.push(...nested.unsupported);
       break;
+    }
 
     case 'vocab-grid':
-      paragraphs.push(...vocabGridToDocx(element as ExportVocabGrid));
+      paragraphs.push(...vocabGridToDocx(element as ExportVocabGrid, context.clozeMode));
       break;
 
     case 'image-grid':
-      paragraphs.push(...imageGridToDocx(element as ExportImageGrid));
+      paragraphs.push(...imageGridToDocx(element as ExportImageGrid, context.clozeMode));
       break;
 
     case 'image':
-      paragraphs.push(...imageToDocx(element));
+      paragraphs.push(...imageToDocx(element, context.clozeMode));
       break;
 
     case 'unsupported':
@@ -305,7 +337,7 @@ function elementToDocxParagraphs(
 /**
  * Convert ExportHeading to Paragraph with proper style.
  */
-function headingToDocx(heading: ExportHeading): Paragraph[] {
+function headingToDocx(heading: ExportHeading, clozeMode: DocxClozeMode): Paragraph[] {
   const styles: Record<number, string> = {
     1: 'Heading1',
     2: 'Heading2',
@@ -315,7 +347,7 @@ function headingToDocx(heading: ExportHeading): Paragraph[] {
 
   return [
     new Paragraph({
-      text: heading.text,
+      children: parseTextWithFormatting(heading.text, clozeMode),
       style: heading.wordStyle || styles[heading.level] || 'Heading1',
       spacing: { before: 100, after: 100 },
     }),
@@ -326,7 +358,7 @@ function headingToDocx(heading: ExportHeading): Paragraph[] {
  * Convert ExportParagraph to Paragraph with optional style and character formatting.
  * Supports bold, italic, and underline character formatting.
  */
-function paragraphToDocx(para: ExportParagraph): Paragraph[] {
+function paragraphToDocx(para: ExportParagraph, clozeMode: DocxClozeMode): Paragraph[] {
   // Map semantic styles to Word styles
   const styleMap: Record<string, string> = {
     body: 'BodyText',
@@ -337,7 +369,7 @@ function paragraphToDocx(para: ExportParagraph): Paragraph[] {
   const wordStyle = para.wordStyle || (para.style && styleMap[para.style]) || 'Normal';
 
   // Parse simple formatting markers in text: **bold**, *italic*, __underline__
-  const children = parseTextWithFormatting(para.text);
+  const children = parseTextWithFormatting(para.text, clozeMode);
 
   return [
     new Paragraph({
@@ -356,21 +388,49 @@ function paragraphToDocx(para: ExportParagraph): Paragraph[] {
  * - *text* for italic
  * - __text__ for underline
  */
-function parseTextWithFormatting(text: string): TextRun[] {
+function parseTextWithFormatting(
+  text: string,
+  clozeMode: DocxClozeMode = 'student',
+  runProperties: { bold?: boolean; italics?: boolean } = {},
+): TextRun[] {
   const runs: TextRun[] = [];
-  let remaining = text;
+  for (const segment of parseClozeSegments(text)) {
+    if (segment.type === 'cloze') {
+      const clozeText = clozeMode === 'student'
+        ? '_'.repeat(Math.max(4, Math.min(24, segment.value.length)))
+        : segment.value;
+      runs.push(new TextRun({
+        text: clozeText,
+        bold: clozeMode === 'teacher' || runProperties.bold,
+        italics: runProperties.italics,
+        underline: {},
+      }));
+    } else {
+      runs.push(...parseFormattingMarkers(segment.value, runProperties));
+    }
+  }
+  return runs;
+}
+
+function parseFormattingMarkers(
+  text: string,
+  runProperties: { bold?: boolean; italics?: boolean } = {},
+): TextRun[] {
+  const runs: TextRun[] = [];
 
   // Pattern to match formatting: **bold**, *italic*, __underline__
-  const formatPattern = /\*\*(.*?)\*\*|\*([^*]+)\*|__(.*?)__/g;
+  const formatPattern = /\*\*(.*?)\*\*|\*([^*]+)\*|(?<!_)__(?!_)(.+?)(?<!_)__(?!_)/g;
   let lastIndex = 0;
   let match;
 
-  while ((match = formatPattern.exec(remaining)) !== null) {
+  while ((match = formatPattern.exec(text)) !== null) {
     // Add text before the match
     if (match.index > lastIndex) {
       runs.push(
         new TextRun({
-          text: remaining.substring(lastIndex, match.index),
+          text: text.substring(lastIndex, match.index),
+          bold: runProperties.bold,
+          italics: runProperties.italics,
         })
       );
     }
@@ -382,6 +442,7 @@ function parseTextWithFormatting(text: string): TextRun[] {
         new TextRun({
           text: match[1],
           bold: true,
+          italics: runProperties.italics,
         })
       );
     } else if (match[2]) {
@@ -389,6 +450,7 @@ function parseTextWithFormatting(text: string): TextRun[] {
       runs.push(
         new TextRun({
           text: match[2],
+          bold: runProperties.bold,
           italics: true,
         })
       );
@@ -397,6 +459,8 @@ function parseTextWithFormatting(text: string): TextRun[] {
       runs.push(
         new TextRun({
           text: match[3],
+          bold: runProperties.bold,
+          italics: runProperties.italics,
           underline: {},
         })
       );
@@ -406,10 +470,12 @@ function parseTextWithFormatting(text: string): TextRun[] {
   }
 
   // Add remaining text
-  if (lastIndex < remaining.length) {
+  if (lastIndex < text.length) {
     runs.push(
       new TextRun({
-        text: remaining.substring(lastIndex),
+        text: text.substring(lastIndex),
+        bold: runProperties.bold,
+        italics: runProperties.italics,
       })
     );
   }
@@ -420,23 +486,22 @@ function parseTextWithFormatting(text: string): TextRun[] {
 /**
  * Convert ExportTable to Word Table.
  */
-function tableToDocx(table: ExportTable): (Paragraph | Table)[] {
+function tableToDocx(table: ExportTable, clozeMode: DocxClozeMode): (Paragraph | Table)[] {
   // Build table rows
   const rows: TableRow[] = [];
 
   // Add header row if present
-  if (table.headers && table.headers.length > 0) {
-    const headerCells = table.headers.map(
+  if ((table.headers && table.headers.length > 0) || table.numbered) {
+    const headerCells = [
+      ...(table.numbered
+        ? [new TableCell({ children: [new Paragraph('#')] })]
+        : []),
+      ...table.headers.map(
       (header) =>
         new TableCell({
           children: [
             new Paragraph({
-              children: [
-                new TextRun({
-                  text: header,
-                  bold: true,
-                }),
-              ],
+              children: parseTextWithFormatting(header, clozeMode, { bold: true }),
             }),
           ],
           shading: table.highlightFirstRow
@@ -447,7 +512,8 @@ function tableToDocx(table: ExportTable): (Paragraph | Table)[] {
             : undefined,
           verticalAlign: VerticalAlign.CENTER,
         })
-    );
+      ),
+    ];
 
     rows.push(new TableRow({ children: headerCells }));
   }
@@ -463,12 +529,9 @@ function tableToDocx(table: ExportTable): (Paragraph | Table)[] {
       return new TableCell({
         children: [
           new Paragraph({
-            children: [
-              new TextRun({
-                text: cellText,
-                italics: isTeacherOnly, // Mark teacher-only cells with italics
-              }),
-            ],
+            children: parseTextWithFormatting(cellText, clozeMode, {
+              italics: isTeacherOnly,
+            }),
           }),
         ],
         shading: isTeacherOnly
@@ -480,7 +543,14 @@ function tableToDocx(table: ExportTable): (Paragraph | Table)[] {
       });
     });
 
-    rows.push(new TableRow({ children: cells }));
+    rows.push(new TableRow({
+      children: [
+        ...(table.numbered
+          ? [new TableCell({ children: [new Paragraph(String(rowIdx + 1))] })]
+          : []),
+        ...cells,
+      ],
+    }));
   }
 
   // Create table with borders
@@ -499,30 +569,26 @@ function tableToDocx(table: ExportTable): (Paragraph | Table)[] {
  * Convert ExportList to Word paragraphs with proper formatting.
  * Uses Word's native bullet/numbering for semantic clarity.
  */
-function listToDocx(list: ExportList): (Paragraph | Table)[] {
+function listToDocx(list: ExportList, context: DocxRenderContext): (Paragraph | Table)[] {
   const result: (Paragraph | Table)[] = [];
+  const reference = `export-list-${context.nextListId++}`;
+  const isNumbered = list.variant === 'numbered';
+  context.numberingConfigs.push({
+    reference,
+    levels: [{
+      level: 0,
+      format: isNumbered ? 'decimal' : 'bullet',
+      text: isNumbered ? '%1.' : list.variant === 'checklist' ? '☐' : '•',
+      alignment: 'left',
+    }],
+  });
 
   // Add each list item as a paragraph
-  for (let idx = 0; idx < list.items.length; idx++) {
-    const item = list.items[idx];
-    const children = parseTextWithFormatting(item);
-
-    // Determine bullet/numbering prefix
-    let prefix = '';
-    let numId: number | undefined;
-    let ilvl: number | undefined;
-
-    if (list.variant === 'numbered') {
-      prefix = `${idx + 1}. `;
-    } else if (list.variant === 'checklist') {
-      prefix = `☐ `;
-    } else {
-      prefix = `• `;
-    }
-
+  for (const item of list.items) {
     result.push(
       new Paragraph({
-        children: [new TextRun(prefix), ...children],
+        children: parseTextWithFormatting(item, context.clozeMode),
+        numbering: { reference, level: 0 },
         indent: { left: 400 },
         spacing: { after: 50 },
       })
@@ -550,19 +616,14 @@ function listToDocx(list: ExportList): (Paragraph | Table)[] {
 /**
  * Convert ExportDialogue to Word paragraphs with speaker attribution.
  */
-function dialogueToDocx(dialogue: ExportDialogue): Paragraph[] {
+function dialogueToDocx(dialogue: ExportDialogue, clozeMode: DocxClozeMode): Paragraph[] {
   const paragraphs: Paragraph[] = [];
 
   // Add context note if present
   if (dialogue.contextNote) {
     paragraphs.push(
       new Paragraph({
-        children: [
-          new TextRun({
-            text: dialogue.contextNote,
-            italics: true,
-          }),
-        ],
+        children: parseTextWithFormatting(dialogue.contextNote, clozeMode, { italics: true }),
         spacing: { after: 100 },
       })
     );
@@ -570,24 +631,13 @@ function dialogueToDocx(dialogue: ExportDialogue): Paragraph[] {
 
   // Add dialogue lines
   for (const line of dialogue.lines) {
-    const speakerRun = new TextRun({
-      text: line.speaker + ':',
-      bold: true,
-    });
-
-    const textRun = new TextRun({
-      text: ' ' + line.text,
-    });
-
-    // Add phonetic if present
-    let children: TextRun[] = [speakerRun, textRun];
+    const children: TextRun[] = [
+      ...parseTextWithFormatting(`${line.speaker}:`, clozeMode, { bold: true }),
+      new TextRun({ text: ' ' }),
+      ...parseTextWithFormatting(line.text, clozeMode),
+    ];
     if (line.phonetic) {
-      children.push(
-        new TextRun({
-          text: `\n(${line.phonetic})`,
-          italics: true,
-        })
-      );
+      children.push(...parseTextWithFormatting(`\n(${line.phonetic})`, clozeMode, { italics: true }));
     }
 
     paragraphs.push(
@@ -604,10 +654,7 @@ function dialogueToDocx(dialogue: ExportDialogue): Paragraph[] {
     paragraphs.push(
       new Paragraph({
         children: [
-          new TextRun({
-            text: `[Audio track: ${dialogue.trackCode}]`,
-            italics: true,
-          }),
+          ...parseTextWithFormatting(`[Audio track: ${dialogue.trackCode}]`, clozeMode, { italics: true }),
         ],
         spacing: { after: 100 },
       })
@@ -620,14 +667,17 @@ function dialogueToDocx(dialogue: ExportDialogue): Paragraph[] {
 /**
  * Convert ExportWritingLines to Word paragraphs with blank lines.
  */
-function writingLinesToDocx(writingLines: ExportWritingLines): Paragraph[] {
+function writingLinesToDocx(
+  writingLines: ExportWritingLines,
+  clozeMode: DocxClozeMode,
+): Paragraph[] {
   const paragraphs: Paragraph[] = [];
 
   // Add prompt if present
   if (writingLines.prompt) {
     paragraphs.push(
       new Paragraph({
-        text: writingLines.prompt,
+        children: parseTextWithFormatting(writingLines.prompt, clozeMode),
         spacing: { after: 100 },
       })
     );
@@ -648,10 +698,11 @@ function writingLinesToDocx(writingLines: ExportWritingLines): Paragraph[] {
     paragraphs.push(
       new Paragraph({
         children: [
-          new TextRun({
-            text: '[Teacher solution: ' + writingLines.teacherSolution + ']',
-            italics: true,
-          }),
+          ...parseTextWithFormatting(
+            '[Teacher solution: ' + writingLines.teacherSolution + ']',
+            clozeMode,
+            { italics: true },
+          ),
         ],
         spacing: { after: 100 },
       })
@@ -665,8 +716,13 @@ function writingLinesToDocx(writingLines: ExportWritingLines): Paragraph[] {
  * Convert ExportColumns to sequential paragraphs.
  * Flattens left/right layout into readable sequence: left content → right content.
  */
-function columnsToDocx(columns: ExportColumns, location: string): (Paragraph | Table)[] {
+function columnsToDocx(
+  columns: ExportColumns,
+  location: string,
+  context: DocxRenderContext,
+): { paragraphs: (Paragraph | Table)[]; unsupported: Array<{ location: string; reason: string }> } {
   const paragraphs: (Paragraph | Table)[] = [];
+  const unsupported: Array<{ location: string; reason: string }> = [];
 
   // Add a visual indicator of column layout
   paragraphs.push(
@@ -696,8 +752,13 @@ function columnsToDocx(columns: ExportColumns, location: string): (Paragraph | T
     );
 
     for (const leftElem of columns.leftElements) {
-      const { paragraphs: leftParas } = elementToDocxParagraphs(leftElem, location);
+      const { paragraphs: leftParas, unsupported: leftUnsupported } = elementToDocxParagraphs(
+        leftElem,
+        `${location}, Left column`,
+        context,
+      );
       paragraphs.push(...leftParas);
+      unsupported.push(...leftUnsupported);
     }
   }
 
@@ -716,20 +777,29 @@ function columnsToDocx(columns: ExportColumns, location: string): (Paragraph | T
     );
 
     for (const rightElem of columns.rightElements) {
-      const { paragraphs: rightParas } = elementToDocxParagraphs(rightElem, location);
+      const { paragraphs: rightParas, unsupported: rightUnsupported } = elementToDocxParagraphs(
+        rightElem,
+        `${location}, Right column`,
+        context,
+      );
       paragraphs.push(...rightParas);
+      unsupported.push(...rightUnsupported);
     }
   }
 
-  return paragraphs;
+  return { paragraphs, unsupported };
 }
 
 /**
  * Convert ExportVocabGrid to Word paragraphs arranged in columns.
  */
-function vocabGridToDocx(grid: ExportVocabGrid): (Paragraph | Table)[] {
+function vocabGridToDocx(
+  grid: ExportVocabGrid,
+  clozeMode: DocxClozeMode,
+): (Paragraph | Table)[] {
   // Create a simple table layout for vocabulary grid
-  const colsPerTable = grid.columns;
+  const rawColumns = Number.isFinite(grid.columns) && grid.columns ? grid.columns : 5;
+  const colsPerTable = Math.max(2, Math.min(6, Math.floor(rawColumns)));
   const rows: TableRow[] = [];
 
   for (let i = 0; i < grid.words.length; i += colsPerTable) {
@@ -737,7 +807,7 @@ function vocabGridToDocx(grid: ExportVocabGrid): (Paragraph | Table)[] {
     const cells = rowWords.map(
       (word) =>
         new TableCell({
-          children: [new Paragraph(word)],
+          children: [new Paragraph({ children: parseTextWithFormatting(word, clozeMode) })],
         })
     );
 
@@ -767,7 +837,7 @@ function vocabGridToDocx(grid: ExportVocabGrid): (Paragraph | Table)[] {
 /**
  * Convert ExportImageGrid to Word paragraphs with placeholders.
  */
-function imageGridToDocx(grid: ExportImageGrid): Paragraph[] {
+function imageGridToDocx(grid: ExportImageGrid, clozeMode: DocxClozeMode): Paragraph[] {
   const paragraphs: Paragraph[] = [];
 
   paragraphs.push(
@@ -785,7 +855,10 @@ function imageGridToDocx(grid: ExportImageGrid): Paragraph[] {
   for (const tile of grid.tiles) {
     paragraphs.push(
       new Paragraph({
-        text: `• ${tile.label}${tile.imageId ? ` [image: ${tile.imageId}]` : ''}`,
+        children: [
+          ...parseTextWithFormatting(tile.label, clozeMode),
+          ...(tile.imageId ? parseTextWithFormatting(` [image: ${tile.imageId}]`, clozeMode) : []),
+        ],
         spacing: { after: 50 },
       })
     );
@@ -797,7 +870,7 @@ function imageGridToDocx(grid: ExportImageGrid): Paragraph[] {
 /**
  * Convert ExportImage to Word paragraph with placeholder.
  */
-function imageToDocx(image: ExportElement): Paragraph[] {
+function imageToDocx(image: ExportElement, clozeMode: DocxClozeMode): Paragraph[] {
   const paragraphs: Paragraph[] = [];
 
   // Type guard: check that image is actually an ExportImage
@@ -805,7 +878,7 @@ function imageToDocx(image: ExportElement): Paragraph[] {
     return paragraphs;
   }
 
-  const img = image as any;
+  const img = image as ExportImage;
 
   let imageRef = '[Image';
   if (img.imageId) {
@@ -818,10 +891,7 @@ function imageToDocx(image: ExportElement): Paragraph[] {
   paragraphs.push(
     new Paragraph({
       children: [
-        new TextRun({
-          text: imageRef,
-          italics: true,
-        }),
+        ...parseTextWithFormatting(imageRef, clozeMode, { italics: true }),
       ],
       spacing: { after: 100 },
     })
@@ -831,10 +901,7 @@ function imageToDocx(image: ExportElement): Paragraph[] {
     paragraphs.push(
       new Paragraph({
         children: [
-          new TextRun({
-            text: 'Caption: ' + img.caption,
-            italics: true,
-          }),
+          ...parseTextWithFormatting('Caption: ' + img.caption, clozeMode, { italics: true }),
         ],
         spacing: { after: 100 },
       })
@@ -845,10 +912,7 @@ function imageToDocx(image: ExportElement): Paragraph[] {
     paragraphs.push(
       new Paragraph({
         children: [
-          new TextRun({
-            text: 'Alt text: ' + img.altText,
-            italics: true,
-          }),
+          ...parseTextWithFormatting('Alt text: ' + img.altText, clozeMode, { italics: true }),
         ],
         spacing: { after: 100 },
       })

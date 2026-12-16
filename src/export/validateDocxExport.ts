@@ -14,6 +14,43 @@ import { exportDocumentToDocx } from './exporters/docxExport';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+export function checkDocumentContent(
+  documentXml: string,
+  expectedTitle: string,
+  expectedUnitTitles: string[],
+): { requiredFailures: string[]; optionalMissing: string[] } {
+  const textContent = [...documentXml.matchAll(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g)]
+    .map((match) => match[1]
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"')
+      .replace(/&apos;/g, "'")
+      .replace(/&amp;/g, '&'))
+    .join('');
+  const checks = [
+    { name: 'Document body', required: true, passed: /<w:body(?:\s|>)/.test(documentXml) },
+    { name: 'Paragraphs', required: true, passed: /<w:p(?:\s|>)/.test(documentXml) },
+    { name: 'Text runs', required: true, passed: /<w:t(?:\s|>)/.test(documentXml) },
+    { name: 'Document title', required: true, passed: textContent.includes(expectedTitle) },
+    ...expectedUnitTitles.map((title) => ({
+      name: `Unit title "${title}"`,
+      required: true,
+      passed: textContent.includes(title),
+    })),
+    {
+      name: 'Heading styles',
+      required: true,
+      passed: /<w:pStyle w:val="Heading[1-4]"/.test(documentXml),
+    },
+    { name: 'Tables', required: false, passed: /<w:tbl(?:\s|>)/.test(documentXml) },
+  ];
+
+  return {
+    requiredFailures: checks.filter((check) => check.required && !check.passed).map((check) => check.name),
+    optionalMissing: checks.filter((check) => !check.required && !check.passed).map((check) => check.name),
+  };
+}
+
 async function validateDocxExport() {
   console.log('🧪 DOCX Export Validation');
   console.log('=' .repeat(60));
@@ -76,22 +113,19 @@ async function validateDocxExport() {
     const documentXml = await documentXmlEntry.async('text');
 
     // Check for expected content
-    const checks = [
-      { name: 'Document body', pattern: /<w:body>/ },
-      { name: 'Paragraphs', pattern: /<w:p>/ },
-      { name: 'Text runs', pattern: /<w:t>/ },
-      { name: 'Document title', pattern: /Sample Book/ },
-      { name: 'Unit titles', pattern: /Unit 1/ },
-      { name: 'Heading styles', pattern: /Heading/ },
-      { name: 'Tables', pattern: /<w:tbl>/ },
-    ];
-
-    for (const check of checks) {
-      if (check.pattern.test(documentXml)) {
-        console.log(`   ✓ ${check.name}`);
-      } else {
-        console.log(`   ⚠ ${check.name} - not found`);
-      }
+    const contentValidation = checkDocumentContent(
+      documentXml,
+      exportDoc.title,
+      exportDoc.units.map((unit) => unit.title),
+    );
+    for (const failure of contentValidation.requiredFailures) {
+      console.error(`   ❌ ${failure} - not found`);
+    }
+    for (const warning of contentValidation.optionalMissing) {
+      console.log(`   ⚠ ${warning} - not found (optional)`);
+    }
+    if (contentValidation.requiredFailures.length > 0) {
+      throw new Error(`Required content missing: ${contentValidation.requiredFailures.join(', ')}`);
     }
 
     // Step 8: Content fidelity check
@@ -143,7 +177,8 @@ async function validateDocxExport() {
   }
 }
 
-// Run validation
-validateDocxExport().then((success) => {
-  process.exit(success ? 0 : 1);
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
+  validateDocxExport().then((success) => {
+    process.exit(success ? 0 : 1);
+  });
+}

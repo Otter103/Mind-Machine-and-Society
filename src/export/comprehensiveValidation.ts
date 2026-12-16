@@ -8,6 +8,8 @@
  */
 
 import * as fs from 'fs';
+import * as path from 'path';
+import { fileURLToPath } from 'url';
 import JSZip from 'jszip';
 
 interface StyleInfo {
@@ -15,6 +17,15 @@ interface StyleInfo {
   name: string;
   type: 'paragraph' | 'character';
   basedOn?: string;
+}
+
+export function getDefinedHeadingStyles(
+  stylesXml: string,
+  headingStyles = ['Heading1', 'Heading2', 'Heading3', 'Heading4'],
+): string[] {
+  return headingStyles.filter((styleId) =>
+    new RegExp(`<w:style\\b[^>]*\\bw:styleId="${styleId}"(?:\\s|>)`).test(stylesXml),
+  );
 }
 
 async function comprehensiveValidation(filePath: string) {
@@ -62,9 +73,10 @@ async function comprehensiveValidation(filePath: string) {
 
   // Parse and validate heading styles
   const headingStyles = ['Heading1', 'Heading2', 'Heading3', 'Heading4'];
+  const definedHeadingStyles = getDefinedHeadingStyles(stylesXml, headingStyles);
   console.log('\n  Heading Styles:');
   for (const styleId of headingStyles) {
-    if (stylesXml.includes(`w:styleId="${styleId}"`)) {
+    if (definedHeadingStyles.includes(styleId)) {
       console.log(`    ✓ ${styleId}`);
     } else {
       console.log(`    ❌ ${styleId}`);
@@ -182,7 +194,7 @@ async function comprehensiveValidation(filePath: string) {
 
   const passCount = [
     customStyleDefs.length === requiredCustomStyles.length ? 1 : 0,
-    headingStyles.length > 0 ? 1 : 0,
+    definedHeadingStyles.length === headingStyles.length ? 1 : 0,
     boldCount + italicCount > 0 ? 1 : 0,
     paragraphCount > 0 ? 1 : 0,
     heading1Count > 0 ? 1 : 0,
@@ -192,7 +204,7 @@ async function comprehensiveValidation(filePath: string) {
 ✓ File: ${filePath}
 ✓ File size: ${(buffer.length / 1024).toFixed(2)} KB
 ✓ Custom styles defined: ${customStyleDefs.length}/${requiredCustomStyles.length}
-✓ Heading styles present: ${headingStyles.length}
+✓ Heading styles present: ${definedHeadingStyles.length}/${headingStyles.length}
 ✓ Content elements: ${paragraphCount} paragraphs, ${tableCount} tables
 ✓ Formatting: ${boldCount} bold, ${italicCount} italic, ${underlineCount} underline
 ✓ Navigation Pane ready: ${heading1Count > 0 ? 'YES ✓' : 'NO ✗'}
@@ -209,6 +221,7 @@ TESTS PASSED: ${passCount}/5
   console.log('=' .repeat(70));
 }
 
-// Run validation
-const filePath = process.argv[2] || './.test-output/sample-book.docx';
-comprehensiveValidation(filePath).catch(console.error);
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const filePath = process.argv[2] || './.test-output/sample-book.docx';
+  comprehensiveValidation(filePath).catch(console.error);
+}
