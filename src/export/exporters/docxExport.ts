@@ -266,50 +266,6 @@ function createCustomStyles() {
 }
 
 /**
- * Convert a single ExportElement to DOCX paragraph(s).
- * Returns array of Paragraph objects and list of unsupported elements.
- */
-function elementToDocxParagraphs(
-  element: ExportElement,
-  location: string,
-  context: DocxRenderContext,
-): { paragraphs: (Paragraph | Table)[]; unsupported: Array<{ location: string; reason: string }> } {
-  const paragraphs: (Paragraph | Table)[] = [];
-  const unsupported: Array<{ location: string; reason: string }> = [];
-
-  switch (element.kind) {
-    case 'heading':
-      paragraphs.push(...headingToDocx(element as ExportHeading, context.clozeMode));
-      break;
-
-    case 'paragraph':
-      paragraphs.push(...paragraphToDocx(element as ExportParagraph, context.clozeMode));
-      break;
-
-    case 'table':
-      paragraphs.push(...tableToDocx(element as ExportTable, context.clozeMode));
-      break;
-
-    case 'list':
-      paragraphs.push(...listToDocx(element as ExportList, context));
-      break;
-
-    case 'dialogue':
-      paragraphs.push(...dialogueToDocx(element as ExportDialogue, context.clozeMode));
-      break;
-
-    case 'writing-lines':
-      paragraphs.push(...writingLinesToDocx(element as ExportWritingLines, context.clozeMode));
-      break;
-
-    case 'columns': {
-      const nested = columnsToDocx(element as ExportColumns, location, context);
-      paragraphs.push(...nested.paragraphs);
-      unsupported.push(...nested.unsupported);
-      break;
-    }
-
-/**
  * Convert a single ExportElement to DOCX paragraph(s) and/or table(s).
  * Returns array of Paragraph/Table objects and list of unsupported elements.
  */
@@ -364,30 +320,6 @@ function elementToDocxParagraphs(
     case 'image':
       paragraphs.push(...imageToDocx(element, context));
       break;
-
-    case 'unsupported':
-      unsupported.push({
-        location,
-        reason: `${(element as ExportUnsupported).blockType}: ${(element as ExportUnsupported).reason}`,
-      });
-      break;
-
-    case 'debug':
-      unsupported.push({
-        location,
-        reason: 'Debug element (unexpected): ' + (element as any).text,
-      });
-      break;
-
-    default:
-      unsupported.push({
-        location,
-        reason: 'Unknown element type',
-      });
-  }
-
-  return { paragraphs, unsupported };
-}
 
     case 'unsupported':
       unsupported.push({
