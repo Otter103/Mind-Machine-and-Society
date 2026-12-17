@@ -40,6 +40,8 @@ import { SpreadPreviewPanel } from './components/studio/SpreadPreviewPanel';
 import { AddPageModal, type PageStartSource } from './components/studio/AddPageModal';
 import { CenterEditorPanel } from './components/editor/CenterEditorPanel';
 import { PrintSheet } from './components/print/PrintSheet';
+import { buildExportDocument } from './export/buildExportDocument';
+import { exportDocumentToDocx } from './export/exporters/docxExport';
 
 const LOCAL_STORAGE_KEY = 'mms-textbook-studio-book-v2';
 
@@ -606,6 +608,32 @@ function StudioWorkspace() {
     );
   }, [book, mediaAssets, showNotice]);
 
+  const handleExportDocx = useCallback(async () => {
+    try {
+      const exportDoc = buildExportDocument(book);
+      const docxBuffer = await exportDocumentToDocx(exportDoc, {
+        clozeMode: edition,
+      });
+      const blob = new Blob([docxBuffer], {
+        type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      const stamp = new Date().toISOString().slice(0, 10);
+      link.download = `mind-machine-society-${stamp}.docx`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showNotice('info', 'DOCX file exported successfully.');
+    } catch (error) {
+      const errorMsg =
+        error instanceof Error ? error.message : 'Failed to export DOCX file. Please try again.';
+      showNotice('error', errorMsg);
+    }
+  }, [book, edition, showNotice]);
+
   const handleImportJsonFile = useCallback(
     (file: File) => {
       const reader = new FileReader();
@@ -693,6 +721,7 @@ function StudioWorkspace() {
           onEditionChange={setEdition}
           onOpenStyles={() => setStylesDrawerOpen(true)}
           onExportJson={handleExportJson}
+          onExportDocx={handleExportDocx}
           onImportJsonFile={handleImportJsonFile}
           onPrintPdf={() => window.print()}
           user={user}

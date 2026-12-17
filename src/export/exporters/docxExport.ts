@@ -12,6 +12,7 @@ import {
   VerticalAlign,
   convertInchesToTwip,
   IPageMarginAttributes,
+  ImageRun,
 } from 'docx';
 import {
   ExportDocument,
@@ -30,6 +31,7 @@ import {
   DialogueLine,
 } from '../exportModel';
 import { parseClozeSegments } from '../../utils/cloze';
+import { parseImageDataUrl, generateMediaFilename, getImageBinaryData, type MediaMap } from '../imageEmbedding';
 
 export type DocxClozeMode = 'student' | 'teacher';
 
@@ -45,6 +47,8 @@ interface DocxRenderContext {
     }>;
   }>;
   nextListId: number;
+  mediaAssets?: MediaMap;
+  mediaRelationships: Map<string, { mediaId: number; filename: string }>;
 }
 
 /**
@@ -63,19 +67,26 @@ interface DocxRenderContext {
  *
  * Character formatting (bold, italic, underline) is preserved via TextRun properties.
  * Complex layouts (columns) are flattened into sequential content.
- * Images are represented with descriptive placeholders.
+ * Images can be embedded if media assets are provided, otherwise shown as text placeholders.
  * Unsupported content is reported in a diagnostic section.
+ *
+ * @param doc - Export document to convert
+ * @param options - Export options
+ * @param options.clozeMode - 'student' (blanks) or 'teacher' (answers), defaults to 'student'
+ * @param options.mediaAssets - Map of imageId → {dataUrl, name} for image embedding
  */
 export async function exportDocumentToDocx(
   doc: ExportDocument,
-  options: { clozeMode?: DocxClozeMode } = {},
-): Promise<Uint8Array> {
+  options: { clozeMode?: DocxClozeMode; mediaAssets?: MediaMap } = {},
+): Promise<ArrayBuffer> {
   const sections: (Paragraph | Table)[] = [];
   const unsupportedElements: { location: string; reason: string }[] = [];
   const context: DocxRenderContext = {
     clozeMode: options.clozeMode ?? 'student',
     numberingConfigs: [],
     nextListId: 0,
+    mediaAssets: options.mediaAssets,
+    mediaRelationships: new Map(),
   };
 
   // Document title as cover-like section
@@ -176,7 +187,7 @@ export async function exportDocumentToDocx(
   });
 
   // Pack document to binary
-  return Packer.toBuffer(docDefinition);
+  return Packer.toArrayBuffer(docDefinition);
 }
 
 /**
@@ -298,6 +309,50 @@ function elementToDocxParagraphs(
       break;
     }
 
+/**
+ * Convert a single ExportElement to DOCX paragraph(s) and/or table(s).
+ * Returns array of Paragraph/Table objects and list of unsupported elements.
+ */
+function elementToDocxParagraphs(
+  element: ExportElement,
+  location: string,
+  context: DocxRenderContext,
+): { paragraphs: (Paragraph | Table)[]; unsupported: Array<{ location: string; reason: string }> } {
+  const paragraphs: (Paragraph | Table)[] = [];
+  const unsupported: Array<{ location: string; reason: string }> = [];
+
+  switch (element.kind) {
+    case 'heading':
+      paragraphs.push(...headingToDocx(element as ExportHeading, context.clozeMode));
+      break;
+
+    case 'paragraph':
+      paragraphs.push(...paragraphToDocx(element as ExportParagraph, context.clozeMode));
+      break;
+
+    case 'table':
+      paragraphs.push(...tableToDocx(element as ExportTable, context.clozeMode));
+      break;
+
+    case 'list':
+      paragraphs.push(...listToDocx(element as ExportList, context));
+      break;
+
+    case 'dialogue':
+      paragraphs.push(...dialogueToDocx(element as ExportDialogue, context.clozeMode));
+      break;
+
+    case 'writing-lines':
+      paragraphs.push(...writingLinesToDocx(element as ExportWritingLines, context.clozeMode));
+      break;
+
+    case 'columns': {
+      const nested = columnsToDocx(element as ExportColumns, location, context);
+      paragraphs.push(...nested.paragraphs);
+      unsupported.push(...nested.unsupported);
+      break;
+    }
+
     case 'vocab-grid':
       paragraphs.push(...vocabGridToDocx(element as ExportVocabGrid, context.clozeMode));
       break;
@@ -307,8 +362,32 @@ function elementToDocxParagraphs(
       break;
 
     case 'image':
-      paragraphs.push(...imageToDocx(element, context.clozeMode));
+      paragraphs.push(...imageToDocx(element, context));
       break;
+
+    case 'unsupported':
+      unsupported.push({
+        location,
+        reason: `${(element as ExportUnsupported).blockType}: ${(element as ExportUnsupported).reason}`,
+      });
+      break;
+
+    case 'debug':
+      unsupported.push({
+        location,
+        reason: 'Debug element (unexpected): ' + (element as any).text,
+      });
+      break;
+
+    default:
+      unsupported.push({
+        location,
+        reason: 'Unknown element type',
+      });
+  }
+
+  return { paragraphs, unsupported };
+}
 
     case 'unsupported':
       unsupported.push({
@@ -868,56 +947,105 @@ function imageGridToDocx(grid: ExportImageGrid, clozeMode: DocxClozeMode): Parag
 }
 
 /**
- * Convert ExportImage to Word paragraph with placeholder.
+ * Convert ExportImage to Word elements with embedded image if available.
+ *
+ * If media asset is available:
+ * - Embed image in document as ImageRun within a Paragraph
+ * - Add caption below if present
+ *
+ * If media asset is not available:
+ * - Show placeholder text
+ * - Include caption and altText as fallback
  */
-function imageToDocx(image: ExportElement, clozeMode: DocxClozeMode): Paragraph[] {
-  const paragraphs: Paragraph[] = [];
+function imageToDocx(image: ExportElement, context: DocxRenderContext): (Paragraph | Table)[] {
+  const result: (Paragraph | Table)[] = [];
 
   // Type guard: check that image is actually an ExportImage
   if (image.kind !== 'image') {
-    return paragraphs;
+    return result;
   }
 
   const img = image as ExportImage;
+  const imageId = img.customImageId || img.imageId;
 
-  let imageRef = '[Image';
-  if (img.imageId) {
-    imageRef += `: ${img.imageId}`;
-  } else if (img.customImageId) {
-    imageRef += `: ${img.customImageId}`;
+  // Try to get media asset
+  let mediaAsset = null;
+  if (imageId && context.mediaAssets && context.mediaAssets[imageId]) {
+    mediaAsset = context.mediaAssets[imageId];
   }
-  imageRef += ']';
 
-  paragraphs.push(
-    new Paragraph({
-      children: [
-        ...parseTextWithFormatting(imageRef, clozeMode, { italics: true }),
-      ],
-      spacing: { after: 100 },
-    })
-  );
+  // Try to embed image
+  if (mediaAsset && mediaAsset.dataUrl) {
+    const imageBinary = getImageBinaryData(mediaAsset.dataUrl);
+    if (imageBinary && imageBinary.data.length > 0) {
+      try {
+        // 96 pixels per inch at standard screen resolution
+        // 4 inches * 96 DPI = 384 pixels
+        // 3 inches * 96 DPI = 288 pixels
+        const imageRun = new ImageRun({
+          data: imageBinary.data,
+          type: imageBinary.format === 'png' ? 'png' : 'jpg',
+          transformation: {
+            width: 384,  // 4 inches at 96 DPI
+            height: 288, // 3 inches at 96 DPI
+          },
+        });
 
+        result.push(
+          new Paragraph({
+            children: [imageRun],
+            spacing: { after: 100 },
+          })
+        );
+      } catch {
+        // If ImageRun creation fails, fall through to placeholder
+      }
+    }
+  }
+
+  // If no image embedded, show placeholder
+  if (result.length === 0) {
+    let imageRef = '[Image';
+    if (imageId) {
+      imageRef += `: ${imageId}`;
+    } else if (mediaAsset && mediaAsset.name) {
+      imageRef += `: ${mediaAsset.name}`;
+    }
+    imageRef += ']';
+
+    result.push(
+      new Paragraph({
+        children: [
+          ...parseTextWithFormatting(imageRef, context.clozeMode, { italics: true }),
+        ],
+        spacing: { after: 100 },
+      })
+    );
+  }
+
+  // Add caption if present
   if (img.caption) {
-    paragraphs.push(
+    result.push(
       new Paragraph({
         children: [
-          ...parseTextWithFormatting('Caption: ' + img.caption, clozeMode, { italics: true }),
+          ...parseTextWithFormatting('Caption: ' + img.caption, context.clozeMode, { italics: true }),
         ],
         spacing: { after: 100 },
       })
     );
   }
 
+  // Add alt text if present
   if (img.altText) {
-    paragraphs.push(
+    result.push(
       new Paragraph({
         children: [
-          ...parseTextWithFormatting('Alt text: ' + img.altText, clozeMode, { italics: true }),
+          ...parseTextWithFormatting('Alt text: ' + img.altText, context.clozeMode, { italics: true }),
         ],
         spacing: { after: 100 },
       })
     );
   }
 
-  return paragraphs;
+  return result;
 }

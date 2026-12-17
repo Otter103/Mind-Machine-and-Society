@@ -17,6 +17,7 @@ interface TopHeaderProps {
   onEditionChange: (edition: EditionMode) => void;
   onOpenStyles: () => void;
   onExportJson: () => void;
+  onExportDocx: () => void | Promise<void>;
   onImportJsonFile: (file: File) => void;
   onPrintPdf: () => void;
   user: User | null;
@@ -31,6 +32,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   onEditionChange,
   onOpenStyles,
   onExportJson,
+  onExportDocx,
   onImportJsonFile,
   onPrintPdf,
   user,
@@ -108,6 +110,17 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           <span>
             Export JSON<span className="hidden xl:inline"> Backup</span>
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onExportDocx}
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span>
+            Export<span className="hidden xl:inline"> DOCX</span>
           </span>
         </button>
 

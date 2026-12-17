@@ -75,7 +75,7 @@ async function validateDocxExport() {
     // Step 3: Generate DOCX
     console.log('\n3. Generating DOCX...');
     const docxBuffer = await exportDocumentToDocx(exportDoc);
-    console.log(`   ✓ DOCX generated: ${(docxBuffer.length / 1024).toFixed(2)} KB`);
+    console.log(`   ✓ DOCX generated: ${(docxBuffer.byteLength / 1024).toFixed(2)} KB`);
 
     // Step 4: Create output directory
     const outputDir = path.join(__dirname, '../../.test-output');
@@ -85,7 +85,7 @@ async function validateDocxExport() {
 
     // Step 5: Write DOCX file
     const outputPath = path.join(outputDir, 'sample-book.docx');
-    fs.writeFileSync(outputPath, docxBuffer);
+    fs.writeFileSync(outputPath, new Uint8Array(docxBuffer));
     console.log(`   ✓ DOCX saved to: ${outputPath}`);
 
     // Step 6: Validate DOCX structure
@@ -164,7 +164,7 @@ async function validateDocxExport() {
     console.log('\n✅ DOCX Export Validation Complete!');
     console.log('=' .repeat(60));
     console.log('\nSummary:');
-    console.log(`  File size: ${(docxBuffer.length / 1024).toFixed(2)} KB`);
+    console.log(`  File size: ${(docxBuffer.byteLength / 1024).toFixed(2)} KB`);
     console.log(`  Total elements: ${totalElements}`);
     console.log(`  Unsupported: ${elementCounts.unsupported}`);
     console.log(`  Output: ${outputPath}`);
